@@ -22,6 +22,11 @@ function buildCards() {
     tpl.innerHTML = source.replaceAll('@', side);
     $('cards').append(tpl.content);
   }
+  // B 카드 사진 자리: 📷 대신 B 우유팩을 확인하는 고양이(같은 그림을 CSS로 잘라 보여 줌)
+  const cat = document.createElement('span');
+  cat.className = 'placeholder-cat';
+  cat.setAttribute('aria-hidden', 'true');
+  document.querySelector('#photoPlaceholderB .camera-icon').replaceWith(cat);
   $('priceB').placeholder = '19,000';
   $('qtyB').placeholder = '5';
 }

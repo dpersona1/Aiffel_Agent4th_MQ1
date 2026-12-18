@@ -156,6 +156,11 @@ button { cursor: pointer; }
 .photo-tile img { display: block; width: 100%; height: 100%; object-fit: contain; background: var(--input); }
 .photo-placeholder { display: grid; place-items: center; gap: 2px; font-size: 13px; font-weight: 800; }
 .camera-icon { font-size: 25px; line-height: 1.15; }
+.placeholder-cat {
+  display: block; width: 120px; height: 66px; border-radius: 10px;
+  background: url(/img/cat-comparison.jpg) 74% 50% / 210% auto no-repeat;
+}
+:root[data-theme="dark"] .placeholder-cat { filter: brightness(.85) saturate(.9); }
 .photo-x {
   position: absolute; top: 12px; right: 12px; z-index: 2; width: 30px; height: 30px; padding: 0;
   display: grid; place-items: center; border: 1px solid var(--border); border-radius: 50%;
@@ -287,6 +292,7 @@ button { cursor: pointer; }
   .photo-zone { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 4px 10px; margin-bottom: 10px; padding: 6px; }
   .photo-tile { height: 60px; }
   .photo-placeholder > span:last-child { display: none; }
+  .placeholder-cat { width: 60px; height: 60px; border-radius: 0; background-size: 250% auto; background-position: 76% 42%; }
   .photo-pick { margin: 0; justify-self: start; font-size: 13px; }
   .photo-x { top: 3px; left: 56px; right: auto; width: 26px; height: 26px; font-size: 18px; }
   .photo-msg { grid-column: 1 / -1; }
