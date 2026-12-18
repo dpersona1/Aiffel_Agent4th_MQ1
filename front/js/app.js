@@ -62,7 +62,7 @@ function showView(name) {
 
 function render() {
   if (!currentUser) return showView('auth');
-  if (location.hash === '#history') {
+  if (location.hash === '#history' && !currentUser.guest) {
     if (showView('history')) {
       refreshHistory(lastSave);
       $('historyTitle').focus({ preventScroll: true });
@@ -74,7 +74,10 @@ function render() {
 
 function showCompare(user) {
   currentUser = user;
-  $('menuUser').textContent = `${user.nickname} 님`;
+  const guest = Boolean(user.guest);
+  $('menuUser').textContent = guest ? '비회원으로 쓰는 중' : `${user.nickname} 님`;
+  $('openHistory').hidden = guest; // 비회원은 기록이 없다
+  $('logout').textContent = guest ? '로그인 / 회원가입' : '로그아웃';
   render();
 }
 function showAuth() {
@@ -102,6 +105,7 @@ window.addEventListener('popstate', render);
 
 // "비교하기" = 결과 + 자동 저장(따로 저장 버튼 없음). 저장은 뒤에서, 실패할 때만 알린다.
 function autoSave(input) {
+  if (currentUser?.guest) return; // 비회원: 기록하지 않음
   lastSave = api.saveHistory(input).catch((error) => {
     showToast(error instanceof api.ApiError && error.status === 401
       ? '로그인이 풀려 기록을 저장하지 못했어요. 다시 로그인해 주세요.'
@@ -123,7 +127,17 @@ initHistory({
 $('openHistory').addEventListener('click', openHistory);
 $('historyBack').addEventListener('click', closeHistory);
 
+$('guestButton').addEventListener('click', () => {
+  auth.reset();
+  showCompare({ guest: true });
+});
+
 $('logout').addEventListener('click', async () => {
+  if (currentUser?.guest) {
+    showAuth();
+    $('nickname').focus();
+    return;
+  }
   try {
     await resetHistory();
     await api.logout();
