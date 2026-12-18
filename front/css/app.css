@@ -105,13 +105,13 @@ button { cursor: pointer; }
 .auth-tabs button[aria-pressed="true"] { background: var(--panel); color: var(--accent); box-shadow: 0 2px 7px #d981942a; }
 .auth-panel h1 { margin: 0 0 14px; font-size: 30px; line-height: 1.2; letter-spacing: -.065em; font-weight: 900; }
 .auth-panel label { display: block; margin: 12px 0 6px; font-size: 13px; font-weight: 800; color: var(--sub); }
-.auth-panel input {
+.auth-panel input, .auth-panel select {
   display: block; width: 100%; min-height: 48px; padding: 11px 13px; border: 1px solid var(--border); border-radius: 11px;
   background: var(--input); color: var(--ink); font-size: 16px; font-weight: 600; outline: none;
 }
 .auth-panel input::placeholder { color: var(--placeholder); font-size: 14px; font-weight: 500; opacity: 1; }
-.auth-panel input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
-.auth-panel input[aria-invalid="true"] { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
+.auth-panel input:focus, .auth-panel select:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.auth-panel input[aria-invalid="true"], .auth-panel select[aria-invalid="true"] { border-color: var(--error); box-shadow: 0 0 0 1px var(--error); }
 .optional { font-weight: 600; color: var(--muted); }
 .field-note { margin: 5px 0 0; font-size: 12px; color: var(--muted); }
 .auth-panel .primary { margin-top: 18px; min-height: 52px; font-size: 16px; }
@@ -355,3 +355,7 @@ button { cursor: pointer; }
   color: var(--text, inherit); font-size: 22px; font-weight: 700; cursor: pointer;
 }
 .input-wrap.stepper .step:active { opacity: .6; }
+
+/* 비밀번호 찾기 */
+
+#authForm .forgot { display: block; margin: 10px auto 0; }

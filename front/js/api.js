@@ -36,8 +36,14 @@ async function request(path, { method = 'GET', body, keepalive = false } = {}) {
 }
 
 /** 가입 → 바로 로그인. @returns {Promise<{nickname:string}>} */
-export async function signup({ nickname, password, email }) {
-  const data = await request('/api/auth/signup', { method: 'POST', body: { nickname, password, email } });
+export async function signup({ nickname, password, question, answer }) {
+  const data = await request('/api/auth/signup', { method: 'POST', body: { nickname, password, question, answer } });
+  return { nickname: data.nickname };
+}
+
+/** 비밀번호 찾기: 닉네임 + 질문 + 답 → 새 비밀번호, 바로 로그인. @returns {Promise<{nickname:string}>} */
+export async function resetPassword({ nickname, question, answer, password }) {
+  const data = await request('/api/auth/reset', { method: 'POST', body: { nickname, question, answer, password } });
   return { nickname: data.nickname };
 }
 
@@ -57,10 +63,10 @@ export async function logout() {
   return { ok: true };
 }
 
-/** 로그인 상태 확인. 안 돼 있으면 ApiError(401). @returns {Promise<{nickname:string, hasEmail:boolean}>} */
+/** 로그인 상태 확인. 안 돼 있으면 ApiError(401). @returns {Promise<{nickname:string}>} */
 export async function me() {
   const data = await request('/api/auth/me');
-  return { nickname: data.nickname, hasEmail: Boolean(data.hasEmail) };
+  return { nickname: data.nickname };
 }
 
 // ── 비교 기록 ──

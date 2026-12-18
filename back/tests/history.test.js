@@ -13,7 +13,7 @@ loadEnvFile();
 const config = readConfig();
 const skip = config.missing.length > 0 ? '로컬 Supabase 설정(back/.env)이 없어 건너뜀' : false;
 
-const PASSWORD = `pw${randomBytes(6).toString('hex')}7`;
+const PASSWORD = `p${randomBytes(3).toString('hex')}`; // 4~8자 규칙(7자)
 const prefix = `h${randomBytes(3).toString('hex').replace(/\d/g, (d) => 'abcdefghij'[d])}`;
 const noPersist = { auth: { persistSession: false, autoRefreshToken: false } };
 
@@ -65,7 +65,7 @@ describe('M3 비교 기록 (로컬 Supabase)', { skip }, () => {
     admin = createClient(config.supabaseUrl, config.secretKey, noPersist);
 
     for (const who of ['A', 'B']) {
-      const res = await call('/api/auth/signup', { method: 'POST', body: { nickname: `${prefix}${who.toLowerCase()}`, password: PASSWORD } });
+      const res = await call('/api/auth/signup', { method: 'POST', body: { nickname: `${prefix}${who.toLowerCase()}`, password: PASSWORD, question: 1, answer: '나비' } });
       assert.equal(res.status, 201, `계정 ${who} 가입`);
       const cookie = res.setCookies.map((c) => c.split(';')[0]).join('; ');
       const at = res.setCookies.find((c) => c.startsWith('gs_at='));
@@ -253,7 +253,7 @@ describe('M3 비교 기록 (로컬 Supabase)', { skip }, () => {
   });
 
   test('계정을 지우면 기록도 함께 지워짐(on delete cascade)', async () => {
-    const temp = await call('/api/auth/signup', { method: 'POST', body: { nickname: `${prefix}c`, password: PASSWORD } });
+    const temp = await call('/api/auth/signup', { method: 'POST', body: { nickname: `${prefix}c`, password: PASSWORD, question: 1, answer: '나비' } });
     const cookie = temp.setCookies.map((c) => c.split(';')[0]).join('; ');
     const saved = await call('/api/history', { method: 'POST', cookie, body: { a: A_ITEM, b: B_ITEM } });
     assert.equal(saved.status, 201);

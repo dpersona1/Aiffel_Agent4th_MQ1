@@ -67,6 +67,7 @@ export function authLimiters({ max = 10, windowMs = 15 * 60 * 1000 } = {}) {
   return {
     login: rateLimit({ ...common, skipSuccessfulRequests: true }),
     signup: rateLimit({ ...common }),
+    reset: rateLimit({ ...common, skipSuccessfulRequests: true }),
   };
 }
 

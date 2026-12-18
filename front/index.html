@@ -42,17 +42,22 @@
         <form id="authForm" novalidate>
           <label for="nickname">닉네임</label>
           <input id="nickname" type="text" autocomplete="username" maxlength="20" placeholder="2~20자" enterkeyhint="next">
-          <label for="password">비밀번호</label>
-          <input id="password" type="password" autocomplete="current-password" maxlength="72" placeholder="비밀번호">
-          <div id="signupFields" hidden>
+          <div id="recoveryFields" hidden>
+            <label for="question">비밀번호 찾기 질문</label>
+            <select id="question"><option value="">질문을 골라 주세요</option></select>
+            <label for="answer">질문의 답</label>
+            <input id="answer" type="text" autocomplete="off" maxlength="30" placeholder="예: 나비" enterkeyhint="next">
+            <p class="field-note" id="recoveryNote">비밀번호를 잊었을 때 이 답으로 새로 정할 수 있어요.</p>
+          </div>
+          <label for="password" id="passwordLabel">비밀번호</label>
+          <input id="password" type="password" autocomplete="current-password" maxlength="8" placeholder="비밀번호">
+          <div id="confirmFields" hidden>
             <label for="passwordConfirm">비밀번호 확인</label>
-            <input id="passwordConfirm" type="password" autocomplete="new-password" maxlength="72" placeholder="한 번 더 입력">
-            <label for="email">이메일 <span class="optional">(선택)</span></label>
-            <input id="email" type="email" autocomplete="email" maxlength="254" placeholder="비밀번호 찾기에 써요">
-            <p class="field-note">비워 두면 비밀번호를 잊었을 때 복구할 수 없어요.</p>
+            <input id="passwordConfirm" type="password" autocomplete="new-password" maxlength="8" placeholder="한 번 더 입력">
           </div>
           <p class="form-error" id="authError" role="alert" hidden></p>
           <button class="primary" type="submit" id="authSubmit">로그인</button>
+          <button type="button" class="text-button forgot" id="forgotButton">비밀번호를 잊었어요</button>
         </form>
       </div>
     </div>

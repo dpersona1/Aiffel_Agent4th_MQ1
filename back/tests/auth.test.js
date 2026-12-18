@@ -12,7 +12,8 @@ loadEnvFile();
 const config = readConfig();
 const skip = config.missing.length > 0 ? '로컬 Supabase 설정(back/.env)이 없어 건너뜀' : false;
 
-const PASSWORD = `pw${randomBytes(6).toString('hex')}7`; // 영문+숫자, 실행마다 다름 → 로그 검사에 사용
+const PASSWORD = `p${randomBytes(3).toString('hex')}`; // 4~8자(7자), 실행마다 다름 → 로그 검사에 사용
+const ANSWER = `답${randomBytes(3).toString('hex')}`; // 비밀번호 찾기 답, 로그 검사에도 사용
 const prefix = `t${randomBytes(3).toString('hex').replace(/\d/g, (d) => 'abcdefghij'[d])}`; // 영문 소문자 7자
 const nick = (suffix) => `${prefix}${suffix}`;
 const toFullWidth = (s) => s.replace(/[!-~]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 0xfee0));
@@ -51,7 +52,8 @@ async function call(path, { method = 'GET', body, cookie, headers = {}, baseUrl 
   return { status: response.status, data, text: textBody, setCookies: response.headers.getSetCookie(), headers: response.headers };
 }
 
-const signup = (nickname, password = PASSWORD, extra = {}) => call('/api/auth/signup', { method: 'POST', body: { nickname, password, ...extra } });
+const signup = (nickname, password = PASSWORD, extra = {}) => call('/api/auth/signup', { method: 'POST', body: { nickname, password, question: 1, answer: ANSWER, ...extra } });
+const reset = (body) => call('/api/auth/reset', { method: 'POST', body });
 const login = (nickname, password = PASSWORD) => call('/api/auth/login', { method: 'POST', body: { nickname, password } });
 
 function listen(app) {
@@ -98,7 +100,7 @@ describe('M2 인증 (로컬 Supabase)', { skip }, () => {
 
     const me = await call('/api/auth/me', { cookie });
     assert.equal(me.status, 200);
-    assert.deepEqual(me.data, { nickname: nick('냥이'), hasEmail: false });
+    assert.deepEqual(me.data, { nickname: nick('냥이') });
     assert.ok(!me.text.includes('users.invalid'));
 
     const out = await call('/api/auth/logout', { method: 'POST', body: {}, cookie });
@@ -159,10 +161,9 @@ describe('M2 인증 (로컬 Supabase)', { skip }, () => {
 
   test('비밀번호·닉네임 규칙 위반 → 서버에서 가입 거절(400)', async () => {
     const bad = [
-      [nick('pw1'), 'abc1234'], // 7자
-      [nick('pw2'), '12345678'], // 숫자만
-      [nick('pw3'), 'abcdefgh'], // 영문만
-      [nick('pw4'), `a1${'x'.repeat(71)}`], // 73자
+      [nick('pw1'), '123'], // 3자
+      [nick('pw2'), '123456789'], // 9자
+      [nick('pw3'), '12 34'], // 띄어쓰기
       ['a', PASSWORD], // 1자
       ['가'.repeat(21), PASSWORD], // 21자
       [`${prefix}😀`, PASSWORD], // 이모지
@@ -173,7 +174,10 @@ describe('M2 인증 (로컬 Supabase)', { skip }, () => {
       assert.equal(res.status, 400, `거절돼야 함: ${nickname}`);
       assert.equal(typeof res.data.error, 'string');
     }
-    assert.equal((await signup(nick('메일'), PASSWORD, { email: 'not-an-email' })).status, 400);
+    assert.equal((await signup(nick('질문'), PASSWORD, { question: 99 })).status, 400, '없는 질문');
+    assert.equal((await signup(nick('답'), PASSWORD, { answer: '  ' })).status, 400, '빈 답');
+    assert.equal((await signup(nick('숫자만'), '1234')).status, 201, '숫자 4자 비밀번호 가능');
+    assert.equal((await login(nick('숫자만'), '1234')).status, 200);
   });
 
   test('Supabase Auth 설정도 약한 비밀번호와 공개 가입 경로를 막는다', async () => {
@@ -182,8 +186,47 @@ describe('M2 인증 (로컬 Supabase)', { skip }, () => {
     if (weak.data?.user) await admin.auth.admin.deleteUser(weak.data.user.id);
 
     const publicClient = createClient(config.supabaseUrl, config.publishableKey, noPersist);
-    const direct = await publicClient.auth.signUp({ email: `u-direct-${prefix}@users.invalid`, password: PASSWORD });
+    const direct = await publicClient.auth.signUp({ email: `u-direct-${prefix}@users.invalid`, password: `Strong${PASSWORD}9` });
     assert.ok(direct.error, '공개 키로 직접 가입하는 길은 막혀 있어야 함');
+  });
+
+  test('비밀번호 찾기: 질문·답이 맞으면 새 비밀번호로 바뀌고 로그인, 틀리면 같은 401 문구', async () => {
+    const name = nick('찾기');
+    const first = await signup(name);
+    assert.equal(first.status, 201);
+    const oldCookie = cookieHeader(first.setCookies);
+
+    const FAIL = '닉네임, 질문 또는 답이 맞지 않아요.';
+    for (const body of [
+      { nickname: name, question: 1, answer: '틀린답', password: '5678' },
+      { nickname: name, question: 2, answer: ANSWER, password: '5678' }, // 다른 질문
+      { nickname: nick('없는사람'), question: 1, answer: ANSWER, password: '5678' },
+    ]) {
+      const res = await reset(body);
+      assert.equal(res.status, 401);
+      assert.deepEqual(res.data, { error: FAIL });
+      assert.equal(res.setCookies.length, 0);
+    }
+    assert.equal((await reset({ nickname: name, question: 1, answer: ANSWER, password: '12' })).status, 400, '새 비밀번호도 규칙 검사');
+    assert.equal((await login(name)).status, 200, '실패한 시도로는 비밀번호가 안 바뀜');
+
+    // 답은 띄어쓰기·대소문자를 무시
+    const ok = await reset({ nickname: name.toUpperCase(), question: 1, answer: ` ${ANSWER.toUpperCase()} `, password: '5678' });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.data.nickname, name);
+    assert.ok(cookieValue(ok.setCookies, 'gs_at'), '바로 로그인 쿠키');
+    assert.equal((await login(name)).status, 401, '예전 비밀번호는 안 됨');
+    assert.equal((await login(name, '5678')).status, 200, '새 비밀번호로 로그인');
+    assert.equal((await call('/api/auth/me', { cookie: oldCookie })).status, 401, '다른 기기의 예전 로그인은 끊김');
+
+    // 답(해시)은 로그인한 본인도 읽을 수 없다
+    const asMe = createClient(config.supabaseUrl, config.publishableKey, {
+      ...noPersist, global: { headers: { Authorization: `Bearer ${cookieValue(ok.setCookies, 'gs_at')}` } },
+    });
+    const hidden = await asMe.from('profiles').select('recovery_hash');
+    assert.ok(hidden.error, '본인 토큰으로 recovery_hash 조회 불가');
+    const { data: row } = await admin.from('profiles').select('recovery_hash').eq('nickname_normalized', name).single();
+    assert.ok(row.recovery_hash.startsWith('scrypt$') && !row.recovery_hash.includes(ANSWER), '답 원문은 저장 안 함');
   });
 
   test('로그인 없이 보호 API → 401, 망가진 쿠키도 401', async () => {
@@ -279,6 +322,7 @@ describe('M2 인증 (로컬 Supabase)', { skip }, () => {
   test('비밀번호·토큰이 서버 로그에 찍히지 않는다', () => {
     const joined = logs.join('\n');
     assert.ok(!joined.includes(PASSWORD), '비밀번호가 로그에 있음');
+    assert.ok(!joined.includes(ANSWER), '질문 답이 로그에 있음');
     assert.ok(!/eyJ[A-Za-z0-9_-]{20,}/.test(joined), '토큰이 로그에 있음');
     assert.ok(!joined.includes(config.secretKey), '비밀 키가 로그에 있음');
   });

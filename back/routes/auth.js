@@ -2,12 +2,14 @@
 // 비밀번호는 Supabase Auth로 넘기기만 하고 저장·기록하지 않는다.
 import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
-import { normalizeNickname, checkNickname, checkPassword, checkEmail } from '../../shared/auth-rules.js';
+import { normalizeNickname, checkNickname, checkPassword, checkRecovery } from '../../shared/auth-rules.js';
+import { toAuthPassword, hashAnswer, verifyAnswer } from '../lib/recovery.js';
 import { setSessionCookies, clearSessionCookies } from '../lib/session.js';
 import { requireAuth, NEED_LOGIN } from '../lib/require-auth.js';
 
 export const MESSAGES = {
   loginFailed: '닉네임 또는 비밀번호가 맞지 않아요.',
+  resetFailed: '닉네임, 질문 또는 답이 맞지 않아요.',
   nicknameTaken: '이미 사용 중인 닉네임이에요.',
   tryLater: '잠시 후 다시 시도해 주세요.',
 };
@@ -20,8 +22,6 @@ const text = (value) => (typeof value === 'string' ? value : '');
 const internalEmail = () => `u-${randomUUID()}${INTERNAL_EMAIL_DOMAIN}`;
 const displayNickname = (raw) => raw.normalize('NFKC').trim();
 
-/** 진짜 이메일을 등록·확인했는지(내부 주소는 '없음'). 주소 자체는 응답에 넣지 않는다. */
-const hasRealEmail = (user) => Boolean(user?.email && !user.email.endsWith(INTERNAL_EMAIL_DOMAIN) && user.email_confirmed_at);
 
 export function authRouter({ supabase, limiters }) {
   const router = Router();
@@ -32,9 +32,10 @@ export function authRouter({ supabase, limiters }) {
     try {
       const nickname = text(req.body?.nickname);
       const password = text(req.body?.password);
-      const email = text(req.body?.email);
+      const question = Number(req.body?.question);
+      const answer = text(req.body?.answer);
 
-      const problem = checkNickname(nickname) || checkPassword(password) || checkEmail(email);
+      const problem = checkNickname(nickname) || checkPassword(password) || checkRecovery(question, answer);
       if (problem) return res.status(400).json({ error: problem });
 
       const shown = displayNickname(nickname);
@@ -47,16 +48,18 @@ export function authRouter({ supabase, limiters }) {
 
       const created = await admin.auth.admin.createUser({
         email: internalEmail(),
-        password,
+        password: toAuthPassword(password),
         email_confirm: true,
       });
       if (created.error || !created.data?.user) {
-        if (created.error?.code === 'weak_password') return res.status(400).json({ error: '비밀번호에 영문과 숫자를 모두 넣어 8자 이상으로 해 주세요.' });
         throw new Error(`인증 사용자 생성 실패: ${created.error?.code || 'unknown'}`);
       }
       const userId = created.data.user.id;
 
-      const inserted = await admin.from('profiles').insert({ id: userId, nickname: shown, nickname_normalized: key });
+      const inserted = await admin.from('profiles').insert({
+        id: userId, nickname: shown, nickname_normalized: key,
+        recovery_question: question, recovery_hash: await hashAnswer(answer),
+      });
       if (inserted.error) {
         // 프로필을 못 만들었으면 방금 만든 인증 사용자를 지워 정리한다
         await admin.auth.admin.deleteUser(userId).catch(() => {});
@@ -64,9 +67,7 @@ export function authRouter({ supabase, limiters }) {
         throw new Error(`profiles 저장 실패: ${inserted.error.code}`);
       }
 
-      // TODO(M6): 이메일을 입력했다면 확인 메일 보내기(PRD A-10). M2에서는 형식만 검사한다.
-
-      const signedIn = await supabase.auth().auth.signInWithPassword({ email: created.data.user.email, password });
+      const signedIn = await supabase.auth().auth.signInWithPassword({ email: created.data.user.email, password: toAuthPassword(password) });
       if (signedIn.error || !signedIn.data?.session) {
         throw new Error(`가입 직후 로그인 실패: ${signedIn.error?.code || 'unknown'}`);
       }
@@ -99,8 +100,55 @@ export function authRouter({ supabase, limiters }) {
       const found = await admin.auth.admin.getUserById(profile.data.id);
       if (found.error || !found.data?.user?.email) return await fail();
 
-      const signedIn = await supabase.auth().auth.signInWithPassword({ email: found.data.user.email, password });
+      const email = found.data.user.email;
+      let signedIn = await supabase.auth().auth.signInWithPassword({ email, password: toAuthPassword(password) });
+      if ((signedIn.error || !signedIn.data?.session) && password.length >= 8) {
+        // 규칙을 바꾸기 전(8자+영문·숫자)에 만든 계정은 비밀번호를 그대로 넘겨 본다
+        signedIn = await supabase.auth().auth.signInWithPassword({ email, password });
+      }
       if (signedIn.error || !signedIn.data?.session) return await fail();
+
+      setSessionCookies(res, signedIn.data.session);
+      return res.json({ nickname: profile.data.nickname });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  // ── 비밀번호 찾기: 닉네임 + 질문 + 답이 맞으면 새 비밀번호로 바꾸고 바로 로그인 ──
+  router.post('/reset', limiters.reset, async (req, res, next) => {
+    const started = Date.now();
+    const fail = async () => {
+      const wait = LOGIN_FAIL_MIN_MS - (Date.now() - started);
+      if (wait > 0) await sleep(wait);
+      return res.status(401).json({ error: MESSAGES.resetFailed });
+    };
+
+    try {
+      const nickname = text(req.body?.nickname);
+      const question = Number(req.body?.question);
+      const answer = text(req.body?.answer);
+      const password = text(req.body?.password);
+
+      const pwProblem = checkPassword(password);
+      if (pwProblem) return res.status(400).json({ error: pwProblem });
+      if (checkNickname(nickname) || checkRecovery(question, answer)) return await fail();
+
+      const profile = await admin.from('profiles')
+        .select('id, nickname, recovery_question, recovery_hash')
+        .eq('nickname_normalized', normalizeNickname(nickname)).maybeSingle();
+      if (profile.error) throw new Error(`profiles 조회 실패: ${profile.error.code}`);
+      const ok = await verifyAnswer(answer, profile.data?.recovery_hash);
+      if (!profile.data || !ok || profile.data.recovery_question !== question) return await fail();
+
+      const updated = await admin.auth.admin.updateUserById(profile.data.id, { password: toAuthPassword(password) });
+      if (updated.error || !updated.data?.user?.email) throw new Error(`비밀번호 변경 실패: ${updated.error?.code || 'unknown'}`);
+
+      const signedIn = await supabase.auth().auth.signInWithPassword({ email: updated.data.user.email, password: toAuthPassword(password) });
+      if (signedIn.error || !signedIn.data?.session) throw new Error(`변경 후 로그인 실패: ${signedIn.error?.code || 'unknown'}`);
+      // 다른 기기에 남아 있던 로그인은 끊는다
+      const others = await admin.auth.admin.signOut(signedIn.data.session.access_token, 'others');
+      if (others.error) console.error(`[비밀번호 찾기] 다른 세션 종료 실패: ${others.error.code || 'unknown'}`);
 
       setSessionCookies(res, signedIn.data.session);
       return res.json({ nickname: profile.data.nickname });
@@ -131,7 +179,7 @@ export function authRouter({ supabase, limiters }) {
         clearSessionCookies(res);
         return res.status(401).json({ error: NEED_LOGIN });
       }
-      return res.json({ nickname: profile.data.nickname, hasEmail: hasRealEmail(req.user) });
+      return res.json({ nickname: profile.data.nickname });
     } catch (error) {
       return next(error);
     }

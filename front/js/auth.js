@@ -1,24 +1,31 @@
 // 로그인 / 회원가입 화면
-import { checkNickname, checkPassword, checkEmail } from '/shared/auth-rules.js';
+import { checkNickname, checkPassword, checkRecovery, RECOVERY_QUESTIONS } from '/shared/auth-rules.js';
 import * as api from './api.js';
 
 const $ = (id) => document.getElementById(id);
 
 export function initAuth({ onLoggedIn }) {
   const form = $('authForm');
-  const fields = ['nickname', 'password', 'passwordConfirm', 'email'].map($);
-  let mode = 'login';
+  const fields = ['nickname', 'question', 'answer', 'password', 'passwordConfirm'].map($);
+  let mode = 'login'; // login | signup | reset
+
+  for (const q of RECOVERY_QUESTIONS) $('question').add(new Option(q.text, String(q.id)));
 
   function setMode(next) {
     mode = next;
     const signup = mode === 'signup';
-    $('loginTab').setAttribute('aria-pressed', String(!signup));
+    const reset = mode === 'reset';
+    $('loginTab').setAttribute('aria-pressed', String(mode === 'login'));
     $('signupTab').setAttribute('aria-pressed', String(signup));
-    $('authTitle').textContent = signup ? '함께 시작해요!' : '반가워요!';
-    $('authSubmit').textContent = signup ? '가입하고 시작하기' : '로그인';
-    $('signupFields').hidden = !signup;
-    $('password').autocomplete = signup ? 'new-password' : 'current-password';
-    $('password').placeholder = signup ? '영문+숫자 8자 이상' : '비밀번호';
+    $('authTitle').textContent = signup ? '함께 시작해요!' : reset ? '비밀번호 찾기' : '반가워요!';
+    $('authSubmit').textContent = signup ? '가입하고 시작하기' : reset ? '새 비밀번호로 로그인' : '로그인';
+    $('recoveryFields').hidden = mode === 'login';
+    $('confirmFields').hidden = mode === 'login';
+    $('forgotButton').hidden = mode !== 'login';
+    $('recoveryNote').textContent = reset ? '가입할 때 고른 질문과 답을 넣어 주세요.' : '비밀번호를 잊었을 때 이 답으로 새로 정할 수 있어요.';
+    $('passwordLabel').textContent = reset ? '새 비밀번호' : '비밀번호';
+    $('password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+    $('password').placeholder = mode === 'login' ? '비밀번호' : '4~8자 (숫자만도 돼요)';
     clearError();
   }
 
@@ -55,14 +62,16 @@ export function initAuth({ onLoggedIn }) {
     const nickname = $('nickname').value;
     const password = $('password').value;
 
-    if (mode === 'signup') {
+    const question = Number($('question').value);
+    const answer = $('answer').value;
+    if (mode !== 'login') {
       const nickProblem = checkNickname(nickname);
       if (nickProblem) return showError(nickProblem, $('nickname'));
+      const recProblem = checkRecovery(question, answer);
+      if (recProblem) return showError(recProblem, question ? $('answer') : $('question'));
       const pwProblem = checkPassword(password);
       if (pwProblem) return showError(pwProblem, $('password'));
       if (password !== $('passwordConfirm').value) return showError('비밀번호가 서로 달라요.', $('passwordConfirm'));
-      const emailProblem = checkEmail($('email').value);
-      if (emailProblem) return showError(emailProblem, $('email'));
     } else if (!nickname.trim() || !password) {
       return showError('닉네임과 비밀번호를 입력해 주세요.', nickname.trim() ? $('password') : $('nickname'));
     }
@@ -72,9 +81,9 @@ export function initAuth({ onLoggedIn }) {
     button.disabled = true;
     button.textContent = '잠시만요…';
     try {
-      const user = mode === 'signup'
-        ? await api.signup({ nickname, password, email: $('email').value.trim() })
-        : await api.login({ nickname, password });
+      const user = mode === 'signup' ? await api.signup({ nickname, password, question, answer })
+        : mode === 'reset' ? await api.resetPassword({ nickname, question, answer, password })
+          : await api.login({ nickname, password });
       form.reset();
       setMode('login');
       onLoggedIn(user);
@@ -82,7 +91,7 @@ export function initAuth({ onLoggedIn }) {
       const message = error instanceof api.ApiError ? error.message : '잠시 후 다시 시도해 주세요.';
       showError(message, mode === 'signup' && error.status === 409 ? $('nickname') : null);
       $('password').value = '';
-      if (mode === 'signup') $('passwordConfirm').value = '';
+      $('passwordConfirm').value = '';
     } finally {
       button.disabled = false;
       button.textContent = label;
@@ -91,6 +100,7 @@ export function initAuth({ onLoggedIn }) {
 
   $('loginTab').addEventListener('click', () => setMode('login'));
   $('signupTab').addEventListener('click', () => setMode('signup'));
+  $('forgotButton').addEventListener('click', () => { setMode('reset'); $('nickname').focus(); });
   setMode('login');
 
   return { reset: () => { form.reset(); setMode('login'); } };
