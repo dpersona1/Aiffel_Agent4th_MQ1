@@ -11,6 +11,7 @@ if (config.missing.length > 0) {
   process.exit(1);
 }
 
-createApp(config).listen(config.port, () => {
+// Render 같은 컨테이너에서도 접속을 받도록 모든 주소(0.0.0.0)에서 대기
+createApp(config).listen(config.port, '0.0.0.0', () => {
   console.log(`가성비냥 → http://localhost:${config.port}`);
 });
