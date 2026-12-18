@@ -7,6 +7,7 @@ import path from 'node:path';
 import { createSupabase } from './lib/supabase.js';
 import { securityHeaders, originAndJsonGuard, authLimiters, errorHandler } from './lib/security.js';
 import { authRouter } from './routes/auth.js';
+import { historyRouter } from './routes/history.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -36,6 +37,7 @@ export function createApp(config, options = {}) {
 
   const supabase = createSupabase(config);
   api.use('/auth', authRouter({ supabase, limiters: authLimiters(options.rateLimit) }));
+  api.use('/history', historyRouter({ supabase }));
 
   api.use((req, res) => res.status(404).json({ error: '없는 주소예요.' }));
   app.use('/api', api);
