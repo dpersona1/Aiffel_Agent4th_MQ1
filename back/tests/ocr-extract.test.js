@@ -43,3 +43,9 @@ test('실제 OCR 결과(원→8/2, kg→69, 쉼표→점 오인식)에서도 113
   assert.deepEqual(r.qty[0], { v: 8.3, unit: 'kg' });
   assert.equal(r.pack[0], 4);
 });
+
+test('제목 줄의 "8.3&9, 4개"(kg 오인식)가 점 빠진 "83kg"보다 먼저', () => {
+  const r = extractCandidates('카사벤토 마스터 8.3&9, 4개\n21+ 38% 113,600 3 030008 가격비교\n원료 :카사바 E2:83kg 모래기능');
+  assert.deepEqual(r.qty[0], { v: 8.3, unit: 'kg' });
+  assert.equal(r.price[0], 113600);
+});

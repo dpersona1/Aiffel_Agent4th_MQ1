@@ -45,7 +45,7 @@ export function extractCandidates(text) {
       for (const m of line.matchAll(/(?<![\d.,])(\d{1,3}(?:\.\d{3})+)[82](?![\d.,])/g)) addPrice(m[1]);
     }
     // OCR이 "kg"를 "69"·"k9"로 읽은 경우: "8.369" → 8.3kg (소수 뒤에 붙은 경우만)
-    const fixedKg = lower.replace(/(\d+\.\d)(?:69|k9|kq)(?![\d])/g, '$1kg');
+    const fixedKg = lower.replace(/(\d+\.\d)(?:69|k9|kq|&9|&g|6g)(?![\d])/g, '$1kg');
 
     // "8.3kg, 4개" · "1L x 6" · "500ml×12입" → 한 개 용량 + 판매 개수
     for (const m of fixedKg.matchAll(/(\d+(?:\.\d+)?)\s*(kg|ml|g|l)\s*(?:[,xX×*]|\s)\s*(\d{1,3})\s*(개|입|팩|봉|병|캔|ea)?/g)) {
