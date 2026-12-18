@@ -24,9 +24,6 @@ export function readConfig(env = process.env) {
       .split(',').map((s) => s.trim()).filter(Boolean),
     // Render 같은 프록시 뒤에서 실제 IP를 읽으려면 1(M4)
     trustProxy: env.TRUST_PROXY ? Number(env.TRUST_PROXY) : false,
-    // 사진 글자 읽기(선택): 없으면 브라우저 OCR만 쓴다
-    geminiKey: env.GEMINI_API_KEY || '',
-    geminiModel: env.GEMINI_MODEL || 'gemini-2.5-flash',
   };
   const missing = ['supabaseUrl', 'publishableKey', 'secretKey'].filter((key) => !config[key]);
   config.missing = missing;
