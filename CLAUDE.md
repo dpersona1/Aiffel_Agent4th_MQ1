@@ -35,8 +35,13 @@
 ## 5. 자주 쓰는 명령
 | 목적 | 명령 |
 |---|---|
-| 로컬 Supabase 시작 | `npx supabase start --workdir DB` (Docker Desktop 실행 필요) |
-| 테스트(계산·입력 규칙) | `npm.cmd test` (= `node --test back/tests/`) |
+| 로컬 Supabase 시작 | `npx.cmd supabase start --workdir DB` (Docker Desktop 실행 필요, 첫 시작 때 마이그레이션 적용) |
+| 로컬 Supabase 상태·주소 | `npx.cmd supabase status --workdir DB` (Studio http://127.0.0.1:54323, 메일함 http://127.0.0.1:54324) |
+| 로컬 Supabase 끄기 | `npx.cmd supabase stop --workdir DB` |
+| 새 마이그레이션 적용 | `npx.cmd supabase migration up --workdir DB` |
+| 로컬 DB 처음부터 다시 | `npx.cmd supabase db reset --workdir DB` (로컬 데이터 모두 지움) |
+| `back/.env` 값 확인 | `npx.cmd supabase status -o env --workdir DB` → `API_URL`·`PUBLISHABLE_KEY`·`SECRET_KEY`를 `back/.env`의 `SUPABASE_URL`·`SUPABASE_PUBLISHABLE_KEY`·`SUPABASE_SECRET_KEY`에(값은 채팅·문서에 붙이지 않기) |
+| 테스트(계산·입력 규칙·인증) | `npm.cmd test` (= `node --test back/tests/`, 인증 테스트는 로컬 Supabase가 켜져 있어야 함 — 꺼져 있으면 건너뜀) |
 | 개발 서버 | `npm.cmd run dev` → http://localhost:3000 (파일 저장 시 자동 재시작) |
 | 서버 의존성 설치 | `npm.cmd install --prefix back` |
 | 브라우저 미리보기 | `.claude/launch.json`의 `whats-cheaper` (Claude 앱 미리보기용) |

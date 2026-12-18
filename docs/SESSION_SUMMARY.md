@@ -50,3 +50,34 @@
 - CSP를 켜도 되도록 인라인 스크립트·`onclick`·`innerHTML`(사용자 입력) 없음. 막대 너비는 `element.style`(CSSOM)로만 설정.
 - 서버 의존성은 `back/package.json`(express). Render 빌드 명령은 `npm install --prefix back` 필요(M4).
 - 폼 안 버튼 id를 `reset`·`submit` 같은 이름으로 짓지 말 것(form.reset()을 가림 — 실제로 겪은 버그).
+
+---
+
+## M2. 로컬 DB와 로그인 (2026-12-18)
+
+**바뀐 파일**
+- `DB/supabase/config.jsonc`(CLI 3.x는 toml 대신 jsonc): 비밀번호 최소 8자·`letters_digits`, 세션 최대 1주일(`sessions.timebox: 168h`), **공개 가입 경로 차단**(`enable_signup: false` — 가입은 서버 admin API만), 이메일 변경 양쪽 확인 끔, 새 테이블 자동 공개 끔, realtime·storage·edge·analytics 끔, project_id `gasungbinyang`
+- `DB/supabase/migrations/20261218000001_profiles.sql`: `profiles`(닉네임 2~20자, `nickname_normalized` UNIQUE), RLS 켬, 정책은 "본인 행 select"만, anon·authenticated 권한 회수 후 authenticated에 select만, service_role 전체
+- `back/app.js`(앱 조립, 테스트도 이걸 띄움), `back/server.js`(설정 읽고 시작, 키가 없으면 안내 후 종료)
+- `back/lib/`: `config.js`(`back/.env`는 `process.loadEnvFile`로 읽음, dotenv 없음), `supabase.js`(admin=비밀 키 / auth=공개 키 / user=공개 키+사용자 토큰 → RLS 적용), `session.js`(쿠키 `gs_at`·`gs_rt`: HttpOnly·Secure·SameSite=Lax·Path=/api·7일), `require-auth.js`(getUser로 검증 → 실패 시 갱신 토큰으로 자동 갱신 → 그래도 안 되면 쿠키 삭제 + 401), `security.js`(helmet CSP, 로그인 실패만 세는 15분 10회 제한·가입 15분 10회, Origin/JSON 확인, 20KB, 운영 모드 스택 숨김)
+- `back/routes/auth.js`: signup(정규화 중복 확인 → 내부 이메일 `u-<uuid>@users.invalid`로 생성 → profiles 삽입, UNIQUE 위반이면 인증 사용자 삭제 후 409 → 로그인 쿠키), login(공통 문구, 실패 응답은 최소 600ms로 맞춤), logout(Supabase 세션 종료 + 쿠키 삭제), me(사용자 토큰으로 profiles 조회)
+- `front/js/api.js`: mock → `fetch('/api/auth/…')`(함수 이름·반환 모양 그대로, sessionStorage mock 제거), `front/js/app.js`: 로그아웃 연결 실패에도 화면은 로그인으로
+- `back/.env.example`(이름만), `back/package.json`(+@supabase/supabase-js, helmet, express-rate-limit, cookie-parser — audit 0건)
+- 문서: TECH_SPEC 폴더 구조·환경변수(`APP_ORIGINS`, `TRUST_PROXY`)·로컬 개발 순서, WORK_UNITS(config.jsonc, M2 체크), CLAUDE.md §5 명령, README 진행 상황
+
+**테스트 결과**
+- `npm.cmd test` → 37개 모두 통과(새 `back/tests/auth.test.js` 14개, 로컬 Supabase 대상, 끝나면 만든 사용자 삭제): 가입→쿠키 속성→me→로그아웃→예전 쿠키 401, 공백·대소문자·전각만 다른 닉네임 409, 동시 가입 3건 → 1건만 201·남는 인증 사용자 없음, 없는 닉네임·틀린 비밀번호·빈 칸·이상한 타입 → 같은 401 문구, 비밀번호 7자·숫자만·영문만·73자·1자/21자/이모지/특수문자 닉네임·이메일 형식 → 400, Supabase Auth도 약한 비밀번호·공개 signUp 거절, 망가진 쿠키 401, 접속 토큰이 틀려도 갱신 토큰으로 자동 갱신, RLS(내 행만·쓰기 불가·익명 0행), Origin 없음/다른 사이트 403·form 415·20KB 초과 413·깨진 JSON 400, CSP·nosniff·x-powered-by 없음, 로그인 실패 11번째 429, 로그에 비밀번호·토큰·비밀 키 없음
+- 브라우저(미리보기 3001번): 가입 → 바로 비교 화면 → 새로고침해도 "○○ 님" 유지(`document.cookie`는 빈 값 = httpOnly) → 로그아웃 → 새로고침해도 로그인 화면, 공백만 다른 닉네임 가입 → "이미 사용 중인 닉네임이에요." 표시, CSP 위반 콘솔 오류 없음, 서버 로그에 시작 줄 외 출력 없음. 화면 모양은 M1과 같아 새 캡처는 남기지 않음
+
+**남은 문제 / 다음에 할 일**
+- 가입 때 입력한 **이메일은 형식만 검사하고 아직 저장·확인 메일을 보내지 않음** → M6(A-10)에서 연결(`routes/auth.js`의 TODO).
+- `SITE_URL`(메일 링크용)은 M6에서 사용. 배포(M4) 때 Render에 `TRUST_PROXY=1`, `NODE_ENV=production` 설정 필요(요청 제한이 실제 IP로 동작하려면 필수).
+- 클라우드 Supabase(M4)에도 config.jsonc와 같은 Auth 설정(비밀번호 규칙·공개 가입 차단·세션 1주일)을 대시보드/MCP로 맞춰야 함 — 로컬 설정은 클라우드에 자동 반영되지 않음.
+- Supabase CLI가 "새 로컬 스택(experimental)으로 바꾸라"고 안내하지만 지금 구성으로 충분해 바꾸지 않음.
+- 확인 시점에 3000번 포트에 다른 세션이 띄운 예전(M1) 서버가 떠 있었음. M2 코드를 보려면 그 서버를 다시 시작해야 함(`node --watch`가 아니면 자동 반영 안 됨).
+
+**다음 세션(M3)이 알아야 할 것**
+- 보호 API는 `requireAuth(supabase)`를 라우터 앞에 두면 `req.user`(Supabase 사용자)·`req.accessToken`이 생긴다. 기록 API는 **`supabase.user(req.accessToken)`**로 호출해야 RLS가 적용된다(비밀 키 admin 클라이언트 쓰지 말 것).
+- 새 테이블은 `auto_expose_new_tables: false`라서 마이그레이션에 **GRANT를 직접** 써야 API로 보인다(profiles 마이그레이션 참고: anon 권한 없음, authenticated에 필요한 것만).
+- 상태를 바꾸는 요청은 Origin + `Content-Type: application/json`이 필수(`front/js/api.js`의 `request()`가 자동으로 붙임). DELETE도 본문 `{}`와 함께 보내면 됨.
+- 테스트 도우미(가입·쿠키·임의 포트 서버)는 `back/tests/auth.test.js` 위쪽 함수를 참고. 요청 제한은 `createApp(config, { rateLimit: { max: 1000 } })`로 테스트에서 넉넉하게.

@@ -35,15 +35,16 @@
 │  └─ sw.js               서비스 워커(화면 파일만 캐시, API는 캐시 안 함)
 ├─ shared/compare.js      계산 로직 (브라우저·서버 공용, 순수 함수)
 ├─ back/
-│  ├─ server.js           Express 앱 시작
+│  ├─ server.js           설정 읽고 서버 시작
+│  ├─ app.js              앱 조립(보안 헤더 → /api → 정적 파일), 테스트도 이걸 띄움
 │  ├─ routes/auth.js      가입·로그인·로그아웃·비밀번호·이메일
 │  ├─ routes/history.js   비교 기록
-│  ├─ lib/                supabase 클라이언트, 세션 쿠키, 닉네임 정규화, 검증
+│  ├─ lib/                config · supabase 클라이언트 · session(쿠키) · require-auth(검증·자동 갱신) · security(helmet·요청 제한·Origin) — 닉네임 정규화·검증은 shared/auth-rules.js 재사용
 │  ├─ tests/              계산·인증·RLS 테스트
 │  ├─ package.json
 │  └─ .env.example        환경변수 이름만(값 없음)
 ├─ DB/
-│  └─ supabase/           Supabase CLI 작업 폴더(config.toml, migrations/, templates/)
+│  └─ supabase/           Supabase CLI 작업 폴더(config.jsonc — CLI 3.x 형식, migrations/, templates/)
 ├─ docs/                  계획 문서, SESSION_SUMMARY.md, media/(캡처·영상)
 ├─ assets/                GPT가 준 원본 이미지(수정 금지)
 ├─ scripts/               보조 스크립트
@@ -210,13 +211,16 @@ Supabase Auth는 **이메일**로 사용자를 식별한다. 우리는 **닉네�
 | `SUPABASE_URL` | 프로젝트 주소 | 공개 가능 |
 | `SUPABASE_PUBLISHABLE_KEY` | 공개 키(anon) — 서버에서만 사용 | 공개 가능하지만 프론트에 두지 않음 |
 | `SUPABASE_SECRET_KEY` | service role 키 | **비밀** |
-| `SITE_URL` | 배포 주소(메일 링크·Origin 확인) | 공개 |
+| `SITE_URL` | 배포 주소(메일 링크, M6) | 공개 |
+| `APP_ORIGINS` | (선택) 허용할 화면 주소, 쉼표 구분. 요청한 호스트 자신은 항상 허용 | 공개 |
+| `TRUST_PROXY` | (선택) Render 프록시 뒤에서 `1` — 요청 제한이 실제 IP로 동작 | 공개 |
 | `NODE_ENV`, `PORT` | 실행 모드, 포트 | 공개 |
 
 ### 11-2. 로컬 개발
-1. Docker Desktop 실행 → `npx supabase start --workdir DB` (DB·Auth·테스트 메일함 실행)
-2. `npx supabase migration up --workdir DB` 로 테이블·RLS 적용
-3. `back/.env`에 로컬 값 → `npm run dev` → http://localhost:3000
+1. Docker Desktop 실행 → `npx.cmd supabase start --workdir DB` (DB·Auth·테스트 메일함 실행, 처음 시작할 때 마이그레이션도 적용)
+2. 새 마이그레이션을 추가했으면 `npx.cmd supabase migration up --workdir DB` 로 테이블·RLS 적용
+3. `back/.env`에 로컬 값(`npx.cmd supabase status -o env --workdir DB`의 `API_URL`·`PUBLISHABLE_KEY`·`SECRET_KEY` — 값은 채팅·문서에 붙이지 않기) → `npm.cmd run dev` → http://localhost:3000
+   - 로컬 Supabase 설정: 공개 가입 경로 차단(`enable_signup: false`, 가입은 서버 admin API만), 새 테이블 자동 공개 끔(`auto_expose_new_tables: false`), realtime·storage·edge·analytics 끔
 4. 재설정·확인 메일은 로컬 메일함(Mailpit, 기본 http://localhost:54324)에서 확인
 
 ### 11-3. 배포 (MCP 우선, 안 되면 CLI)
