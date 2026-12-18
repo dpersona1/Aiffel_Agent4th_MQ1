@@ -49,3 +49,9 @@ test('제목 줄의 "8.3&9, 4개"(kg 오인식)가 점 빠진 "83kg"보다 먼�
   assert.deepEqual(r.qty[0], { v: 8.3, unit: 'kg' });
   assert.equal(r.price[0], 113600);
 });
+
+test('kg 오인식 여러 모양: 8.3\\9 · 8.369 · 8.3&9 · 8.3k9 → 8.3kg', () => {
+  for (const s of ['8.3\\9, 4개', '8.369, 4개', '8.3&9, 4개', '8.3k9, 4개']) {
+    assert.deepEqual(extractCandidates(s).qty[0], { v: 8.3, unit: 'kg' }, s);
+  }
+});
