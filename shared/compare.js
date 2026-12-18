@@ -1,4 +1,4 @@
-// 뭐가 더 싸지? — 비교 계산 (브라우저·서버 공용, 순수 함수)
+// 가성비냥 — 비교 계산 (브라우저·서버 공용, 순수 함수)
 // 규칙: docs/2_TECH_SPEC.md §7
 
 export const UNITS = Object.freeze({

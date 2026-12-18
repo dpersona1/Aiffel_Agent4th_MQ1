@@ -1,4 +1,4 @@
-# 2. 기술명세서 — 뭐가 더 싸지?
+# 2. 기술명세서 — 가성비냥
 
 > 상태: **초안 v0.1** (2026-12-18) · 작성: Claude Code · 결정권자: 냥이시대
 > "무엇을"은 [1_PRD.md](1_PRD.md), 여기서는 "어떻게". 라이브러리 버전은 설치할 때 공식 문서로 확인하고 `package-lock.json`으로 고정한다.
@@ -197,7 +197,7 @@ Supabase Auth는 **이메일**로 사용자를 식별한다. 우리는 **닉네�
 - 실패하면 텍스트 붙여넣기·직접 입력 안내.
 
 ## 10. PWA
-- `manifest.webmanifest`: 이름 "뭐가 더 싸지?", 짧은 이름 "뭐가싸지", 테마색 `#FFD0AE`, 배경 `#FFFAF4`, `display: standalone`, 아이콘 192·512(일반·maskable) + Apple 180.
+- `manifest.webmanifest`: 이름·짧은 이름 "가성비냥", 테마색 `#FFC7B0`, 배경 `#FFFAF5`, `display: standalone`, 아이콘 192·512(일반·maskable) + Apple 180.
 - 아이콘은 `assets/` 원본에서 고양이 얼굴을 잘라 **새 파일로** 만든다(원본 수정 금지).
 - `sw.js`: 화면 파일(HTML·CSS·JS·이미지)만 캐시, `/api/*`는 항상 네트워크(로그인 정보 캐시 금지).
 - "내 기기에 추가" 메뉴: `beforeinstallprompt`가 있으면 설치 창, iOS면 안내 문구.

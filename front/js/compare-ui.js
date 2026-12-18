@@ -1,0 +1,364 @@
+// 비교 화면: 상품 카드, 입력 도우미, 결과 표시, 바꾸기·복사
+import {
+  compareItems, CompareError, UNITS, PROMOS, parseNumber, formatNumber, formatWon, formatPercent,
+} from '/shared/compare.js';
+import { loadPrefs, savePrefs } from './prefs.js';
+import { initPhotos, clearPhotos, swapPhotos } from './photo.js';
+
+const $ = (id) => document.getElementById(id);
+const SIDES = ['A', 'B'];
+const TEXT_FIELDS = ['name', 'price', 'qty', 'pack', 'coupon', 'shipping', 'points'];
+const SELECT_FIELDS = ['unit', 'couponUnit'];
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+let lastResult = null;
+let toastTimer = null;
+
+// ── 카드 만들기: 틀(template)의 @ 자리를 A/B로 바꿔 붙인다 (정적 마크업이라 안전) ──
+function buildCards() {
+  const source = $('cardTemplate').innerHTML;
+  for (const side of SIDES) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = source.replaceAll('@', side);
+    $('cards').append(tpl.content);
+  }
+  $('priceB').placeholder = '19,000';
+  $('qtyB').placeholder = '5';
+}
+
+// ── 값 읽기·쓰기 ──
+function promoInput(side, value) {
+  return document.querySelector(`input[name="promo${side}"][value="${value}"]`);
+}
+function readSide(side) {
+  const data = {};
+  for (const f of TEXT_FIELDS) data[f] = $(f + side).value.trim();
+  for (const f of SELECT_FIELDS) data[f] = $(f + side).value;
+  data.promo = document.querySelector(`input[name="promo${side}"]:checked`)?.value || 'none';
+  return data;
+}
+// 긴 숫자(예: 1,000,000,000)는 글자를 줄여 좁은 칸에서도 잘리지 않게
+function fitText(input) {
+  input.classList.toggle('long', input.value.length > 9);
+}
+function writeSide(side, data) {
+  for (const f of TEXT_FIELDS) {
+    $(f + side).value = data[f] ?? '';
+    fitText($(f + side));
+  }
+  if (data.unit) $(`unit${side}`).value = data.unit;
+  $(`couponUnit${side}`).value = data.couponUnit || 'won';
+  (promoInput(side, data.promo) || promoInput(side, 'none')).checked = true;
+}
+
+// ── 숫자 칸: 쉼표 자동(12000 → 12,000), 글자 걸러내기, 커서 위치 유지 ──
+function tidyNumber(input, { decimal, commas }) {
+  const before = input.value;
+  const caret = input.selectionStart ?? before.length;
+  const keep = decimal ? /[\d.]/ : /\d/;
+  const countBefore = [...before.slice(0, caret)].filter((ch) => keep.test(ch)).length;
+
+  let cleaned = [...before].filter((ch) => keep.test(ch)).join('');
+  if (decimal) {
+    const [head, ...rest] = cleaned.split('.');
+    cleaned = rest.length ? `${head}.${rest.join('')}` : head;
+  }
+  let [intPart, decPart] = cleaned.split('.');
+  intPart = intPart.replace(/^0+(?=\d)/, '');
+  if (commas) intPart = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const after = decPart === undefined ? intPart : `${intPart}.${decPart}`;
+  if (after === before) return;
+
+  input.value = after;
+  let pos = 0;
+  for (let seen = 0; pos < after.length && seen < countBefore; pos += 1) {
+    if (keep.test(after[pos])) seen += 1;
+  }
+  if (document.activeElement === input) input.setSelectionRange(pos, pos);
+}
+function numberRule(input) {
+  const field = input.id.slice(0, -1);
+  if (field === 'price' || field === 'shipping' || field === 'points') return { decimal: false, commas: true };
+  if (field === 'qty') return { decimal: true, commas: true };
+  if (field === 'pack') return { decimal: false, commas: false };
+  if (field === 'coupon') {
+    const percent = $(`couponUnit${input.id.slice(-1)}`).value === 'percent';
+    return { decimal: percent, commas: !percent };
+  }
+  return null;
+}
+
+// ── 접힌 "혜택·옵션"의 한 줄 요약 ──
+function wonText(raw) {
+  const n = parseNumber(raw);
+  return typeof n === 'number' ? `${formatNumber(n)}원` : raw;
+}
+function updateSummary(side) {
+  const d = readSide(side);
+  const parts = [];
+  if (d.name) parts.push(d.name);
+  const pack = parseNumber(d.pack);
+  if (typeof pack === 'number' && pack > 1) parts.push(`×${formatNumber(pack)}개`);
+  if (d.promo !== 'none') parts.push(PROMOS[d.promo]?.text || d.promo);
+  if (d.coupon && parseNumber(d.coupon) !== 0) parts.push(`쿠폰 ${d.couponUnit === 'percent' ? `${d.coupon}%` : wonText(d.coupon)}`);
+  if (d.shipping && parseNumber(d.shipping) !== 0) parts.push(`배송비 ${wonText(d.shipping)}`);
+  if (d.points && parseNumber(d.points) !== 0) parts.push(`적립 ${wonText(d.points)}`);
+  $(`optionsSummary${side}`).textContent = parts.join(' · ');
+}
+
+// ── 오류 표시: 그 칸에 빨간 테두리 + 아래 한 줄 ──
+function clearErrors() {
+  $('compareError').hidden = true;
+  document.querySelectorAll('#cards .invalid').forEach((el) => el.classList.remove('invalid'));
+}
+function showError(error) {
+  const message = error instanceof CompareError ? error.message : '계산하지 못했어요. 입력을 다시 확인해 주세요.';
+  $('compareError').textContent = message;
+  $('compareError').hidden = false;
+  if (!(error instanceof CompareError) || !error.side) return;
+  const target = error.field === 'promo'
+    ? document.querySelector(`input[name="promo${error.side}"]:checked`)
+    : $(error.field + error.side);
+  if (!target) return;
+  const details = target.closest('details');
+  if (details && !details.open) details.open = true;
+  target.closest('.input-wrap')?.classList.add('invalid');
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'center' });
+}
+
+// ── 결과 ──
+function hideResult() {
+  lastResult = null;
+  $('result').hidden = true;
+  for (const side of SIDES) {
+    $(`card${side}`).classList.remove('winner');
+    $(`badge${side}`).textContent = '';
+  }
+}
+
+function qtyText(item) {
+  return `${formatNumber(item.totalQty)}${UNITS[item.unit].text}`;
+}
+
+function renderResult(r, names) {
+  const tie = r.winner === 'tie';
+  const title = $('resultTitle');
+  if (tie) {
+    title.textContent = '두 상품의 단위 가격이 같아요!';
+  } else {
+    const strong = document.createElement('strong');
+    strong.textContent = `${formatPercent(r.savingPct)} 더 저렴해요!`;
+    title.replaceChildren(`상품 ${r.winner}가 `, strong);
+  }
+  $('resultSub').textContent = tie
+    ? `${r.label}당 ${formatWon(r.a.unitPrice)}으로 같아요.`
+    : `${r.label}당 ${formatWon(r.diff)} 더 싸요.`;
+
+  const max = Math.max(r.a.unitPrice, r.b.unitPrice) || 1;
+  for (const side of SIDES) {
+    const item = side === 'A' ? r.a : r.b;
+    $(`rate${side}`).classList.toggle('best', r.winner === side);
+    $(`unitPrice${side}`).textContent = formatWon(item.unitPrice);
+    $(`unitLabel${side}`).textContent = `/ ${r.label}`;
+    $(`bar${side}`).style.width = `${Math.max(2, (item.unitPrice / max) * 100)}%`;
+    $(`card${side}`).classList.toggle('winner', r.winner === side);
+    $(`badge${side}`).textContent = r.winner === side ? '더 저렴' : '';
+  }
+
+  const rows = [];
+  for (const side of SIDES) {
+    const item = side === 'A' ? r.a : r.b;
+    const who = names[side] ? `${side} ${names[side]}` : `상품 ${side}`;
+    rows.push([`${who} 결제액`, `${formatWon(item.payable)} · 총 ${qtyText(item)}`]);
+  }
+  if (r.includePoints) {
+    for (const side of SIDES) rows.push([`상품 ${side} 적립 반영`, formatWon((side === 'A' ? r.a : r.b).comparePrice)]);
+  }
+  const list = $('breakdown');
+  list.replaceChildren();
+  for (const [term, value] of rows) {
+    const wrap = document.createElement('div');
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = term;
+    dd.textContent = value;
+    wrap.append(dt, dd);
+    list.append(wrap);
+  }
+  $('resultNote').textContent = r.includePoints ? '적립금을 빼고 비교했어요.' : '절약률은 더 비싼 쪽 기준이에요.';
+
+  $('result').hidden = false;
+  $('result').scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'nearest' });
+}
+
+function calculate() {
+  clearErrors();
+  hideResult();
+  const a = readSide('A');
+  const b = readSide('B');
+  let r;
+  try {
+    r = compareItems(a, b, { includePoints: $('includePoints').checked });
+  } catch (error) {
+    showError(error);
+    return false;
+  }
+  lastResult = { r, names: { A: a.name, B: b.name } };
+  if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); // 휴대폰 자판 닫기
+  renderResult(r, lastResult.names);
+  return true;
+}
+
+// ── 결과 복사 ──
+export function shareText(r, names) {
+  if (r.winner === 'tie') {
+    return `두 상품의 ${r.label}당 가격이 ${formatWon(r.a.unitPrice)}으로 같아요! — 가성비냥`;
+  }
+  const win = r.winner === 'A' ? r.a : r.b;
+  const lose = r.winner === 'A' ? r.b : r.a;
+  const name = names[r.winner] ? `(${names[r.winner]})` : '';
+  return `상품 ${r.winner}${name}가 ${formatPercent(r.savingPct)} 더 저렴해요! `
+    + `${r.label}당 ${formatWon(win.unitPrice)} vs ${formatWon(lose.unitPrice)} — 가성비냥`;
+}
+
+function toast(text) {
+  const box = $('toast');
+  box.textContent = text;
+  box.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { box.hidden = true; }, 2200);
+}
+
+async function copyResult() {
+  if (!lastResult) return;
+  const text = shareText(lastResult.r, lastResult.names);
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    if (!ok) return toast('복사하지 못했어요. 직접 선택해 복사해 주세요.');
+  }
+  toast('결과를 복사했어요!');
+}
+
+// ── 도구: 바꾸기·예시·초기화 ──
+function swap() {
+  const hadResult = Boolean(lastResult);
+  const a = readSide('A');
+  const b = readSide('B');
+  const openA = $('optionsA').open;
+  writeSide('A', b);
+  writeSide('B', a);
+  $('optionsA').open = $('optionsB').open;
+  $('optionsB').open = openA;
+  swapPhotos();
+  SIDES.forEach(updateSummary);
+  clearErrors();
+  hideResult();
+  rememberUnits();
+  if (hadResult) calculate();
+  toast('A와 B를 바꿨어요.');
+}
+
+function applySavedChoices() {
+  const prefs = loadPrefs();
+  for (const side of SIDES) {
+    const unit = prefs.units?.[side];
+    if (unit && UNITS[unit]) $(`unit${side}`).value = unit;
+  }
+  $('includePoints').checked = Boolean(prefs.includePoints);
+}
+
+function rememberUnits() {
+  savePrefs({ units: { A: $('unitA').value, B: $('unitB').value } });
+}
+
+function example() {
+  writeSide('A', { price: '12,000', qty: '3', unit: 'kg' });
+  writeSide('B', { price: '19,000', qty: '5', unit: 'kg' });
+  $('includePoints').checked = false;
+  SIDES.forEach(updateSummary);
+  calculate();
+}
+
+function reset() {
+  $('compareForm').reset();
+  document.querySelectorAll('#cards input.long').forEach((el) => el.classList.remove('long'));
+  applySavedChoices();
+  clearPhotos();
+  clearErrors();
+  hideResult();
+  for (const side of SIDES) {
+    $(`options${side}`).open = false;
+    updateSummary(side);
+  }
+  $('priceA').focus();
+}
+
+// ── 시작 ──
+export function initCompare() {
+  buildCards();
+  initPhotos();
+  applySavedChoices();
+  const form = $('compareForm');
+
+  form.addEventListener('input', (event) => {
+    const input = event.target;
+    if (input instanceof HTMLInputElement && input.type === 'text') {
+      const rule = numberRule(input);
+      if (rule) tidyNumber(input, rule);
+      fitText(input);
+      input.closest('.input-wrap')?.classList.remove('invalid');
+    }
+    const side = input.id?.slice(-1) || input.name?.slice(-1);
+    if (SIDES.includes(side)) updateSummary(side);
+    $('compareError').hidden = true;
+    hideResult();
+  });
+
+  form.addEventListener('change', (event) => {
+    const el = event.target;
+    // 글자 칸은 input 이벤트에서 이미 처리. (비교 후 blur로 생기는 change가 결과를 지우지 않게)
+    if (el instanceof HTMLInputElement && el.type === 'text') return;
+    if (el.id === 'unitA' || el.id === 'unitB') {
+      rememberUnits();
+      el.closest('.input-wrap')?.classList.remove('invalid');
+    }
+    if (el.id === 'couponUnitA' || el.id === 'couponUnitB') updateSummary(el.id.slice(-1));
+    if (el.id === 'includePoints') savePrefs({ includePoints: el.checked });
+    hideResult();
+  });
+
+  // Enter → 다음 칸, 마지막 칸에서 Enter → 비교하기
+  form.addEventListener('keydown', (event) => {
+    const input = event.target;
+    if (event.key !== 'Enter' || event.isComposing || !(input instanceof HTMLInputElement) || input.type !== 'text') return;
+    event.preventDefault();
+    // 접힌 <details> 안의 칸은 건너뛴다(최신 크롬은 접힌 칸에도 offsetParent가 있음)
+    const visible = [...form.querySelectorAll('input[type="text"]')]
+      .filter((el) => el.offsetParent !== null && !el.closest('details:not([open])'));
+    const next = visible[visible.indexOf(input) + 1];
+    if (next) next.focus();
+    else form.requestSubmit();
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    calculate();
+  });
+
+  $('swapButton').addEventListener('click', swap);
+  $('exampleButton').addEventListener('click', example);
+  $('resetButton').addEventListener('click', reset);
+  $('copyResult').addEventListener('click', copyResult);
+  SIDES.forEach(updateSummary);
+}

@@ -1,7 +1,7 @@
 {
   "name": "whats-cheaper",
   "private": true,
-  "description": "뭐가 더 싸지? - 상품 A/B 가격 비교 웹앱 (개발 도구용 루트 패키지)",
+  "description": "가성비냥 - 상품 A/B 가격 비교 웹앱 (개발 도구용 루트 패키지)",
   "devDependencies": {
     "supabase": "^3.7.0"
   },

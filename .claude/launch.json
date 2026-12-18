@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "whats-cheaper",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["back/server.js"],
+      "port": 3000
+    }
+  ]
+}
