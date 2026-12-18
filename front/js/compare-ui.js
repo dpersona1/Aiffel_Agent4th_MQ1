@@ -176,27 +176,37 @@ function renderResult(r, names) {
     $(`badge${side}`).textContent = r.winner === side ? '더 저렴' : '';
   }
 
+  // 체감가 = 쿠폰·배송비(·적립 반영 시 포인트)까지 계산한, 실제로 느끼는 가격. 그 아래 어떻게 나왔는지 한 줄
   const rows = [];
   for (const side of SIDES) {
     const item = side === 'A' ? r.a : r.b;
     const who = names[side] ? `${side} ${names[side]}` : `상품 ${side}`;
-    rows.push([`${who} 결제액`, `${formatWon(item.payable)} · 총 ${qtyText(item)}`]);
-  }
-  if (r.includePoints) {
-    for (const side of SIDES) rows.push([`상품 ${side} 적립 반영`, formatWon((side === 'A' ? r.a : r.b).comparePrice)]);
+    const parts = [];
+    if (item.discount) parts.push(`쿠폰 −${formatWon(item.discount)}`);
+    if (item.shipping) parts.push(`배송 +${formatWon(item.shipping)}`);
+    if (item.points) parts.push(`적립금 −${formatWon(item.points)}`);
+    const nb = (t) => t.replaceAll(' ', '\u00a0'); // 항목 중간에서 줄이 바뀌지 않게
+    const how = parts.length ? [`판매가 ${formatWon(item.salePrice)}`, ...parts].map(nb).join(' ') : '쿠폰·포인트 없음';
+    rows.push([`${who} 체감가`, `${formatWon(item.comparePrice)} · 총 ${qtyText(item)}`, how]);
   }
   const list = $('breakdown');
   list.replaceChildren();
-  for (const [term, value] of rows) {
+  for (const [term, value, how] of rows) {
     const wrap = document.createElement('div');
     const dt = document.createElement('dt');
     const dd = document.createElement('dd');
     dt.textContent = term;
     dd.textContent = value;
     wrap.append(dt, dd);
+    if (how) {
+      const note = document.createElement('dd');
+      note.className = 'breakdown-how';
+      note.textContent = how;
+      wrap.append(note);
+    }
     list.append(wrap);
   }
-  $('resultNote').textContent = r.includePoints ? '적립금을 빼고 비교했어요.' : '절약률은 더 비싼 쪽 기준이에요.';
+  $('resultNote').textContent = '쿠폰·적립금은 빼고 배송비는 더한 체감가로 비교했어요.';
 
   $('result').hidden = false;
   $('result').scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'nearest' });
@@ -210,7 +220,7 @@ function calculate({ save = false } = {}) {
   const b = readSide('B');
   let r;
   try {
-    r = compareItems(a, b, { includePoints: $('includePoints').checked });
+    r = compareItems(a, b, { includePoints: true } /* 적립금은 쿠폰처럼 항상 뺀다(PRD §11) */);
   } catch (error) {
     showError(error);
     return false;
@@ -227,7 +237,6 @@ export function loadComparison(entry) {
   clearPhotos();
   writeSide('A', entry.a || {});
   writeSide('B', entry.b || {});
-  $('includePoints').checked = Boolean(entry.includePoints);
   for (const side of SIDES) {
     $(`options${side}`).open = false;
     updateSummary(side);
@@ -293,7 +302,6 @@ function applySavedChoices() {
     const unit = prefs.units?.[side];
     if (unit && UNITS[unit]) $(`unit${side}`).value = unit;
   }
-  $('includePoints').checked = Boolean(prefs.includePoints);
 }
 
 function rememberUnits() {
@@ -303,7 +311,6 @@ function rememberUnits() {
 function example() {
   writeSide('A', { price: '12,000', qty: '3', unit: 'kg' });
   writeSide('B', { price: '19,000', qty: '5', unit: 'kg' });
-  $('includePoints').checked = false;
   SIDES.forEach(updateSummary);
   calculate();
 }
@@ -377,7 +384,6 @@ export function initCompare(options = {}) {
       el.closest('.input-wrap')?.classList.remove('invalid');
     }
     if (el.id === 'couponUnitA' || el.id === 'couponUnitB') updateSummary(el.id.slice(-1));
-    if (el.id === 'includePoints') savePrefs({ includePoints: el.checked });
     hideResult();
   });
 
