@@ -106,3 +106,31 @@
 - 마이그레이션은 `DB/supabase/migrations/`의 2개(profiles, comparisons). 순서대로 적용.
 - 기록 API도 Origin·JSON 검사를 거치므로 배포 주소가 `APP_ORIGINS` 또는 요청 Host와 맞아야 저장·삭제가 됨.
 - 테스트 `history.test.js`는 로컬 Supabase가 꺼져 있으면 건너뜀.
+
+---
+
+## M4. 배포 (2026-12-18)
+
+**배포 주소**: https://gasungbinyang.onrender.com (Render 무료, 싱가포르, 서비스 `srv-dcid0ebl550s738hn40g`)
+**Supabase**: 새 프로젝트 `whats-cheaper`(ref `diguorlmqztzznxahcat`, 서울 ap-northeast-2, 무료). 같은 조직의 기존 `todo-app`은 건드리지 않음.
+
+**바뀐 파일**
+- `render.yaml`(Web Service 1개 Blueprint: 빌드 `npm install --prefix back`, 시작 `node back/server.js`, 헬스체크 `/api/health`, `NODE_VERSION=22`·`NODE_ENV=production`·`TRUST_PROXY=1`·`APP_ORIGINS`/`SITE_URL`=배포 주소·공개 URL/키, `SUPABASE_SECRET_KEY`는 `sync:false` → 사용자가 대시보드에 직접 입력)
+- `.mcp.json`: Supabase MCP에 `project_ref=diguorlmqztzznxahcat`(새 프로젝트로 범위 축소, account 기능 제거)
+- `back/server.js`: `listen(port, '0.0.0.0')`
+- (사용자 요청) `front/js/compare-ui.js`·`index.html`·`app.css`: 상품 이름이 있으면 결과 문장 주어로("쿠팡우유A가 …", 받침 따라 이/가), 판매 개수를 카드 본문으로 꺼내 −/+ 버튼. PRD §11에 기록
+- `README.md` 배포 주소 임시 기재
+
+**확인 결과**
+- Supabase: MCP로 마이그레이션 2개(profiles, comparisons) 적용, **advisor 보안 경고 0**
+- 배포 주소 자동 점검(스크립트, 테스트 계정 2개 → 끝나고 삭제): 홈 200·HTTPS, CSP·HSTS·nosniff·X-Frame-Options 있음·x-powered-by 없음, 프론트 파일 9개에 키 흔적(sb_secret/sb_publishable/JWT/supabase.co) 없음, 가입 201·쿠키 HttpOnly·Secure·SameSite=Lax·7일, 저장 201(서버 재계산 B 5%), **B 계정 목록 0건·A 기록 삭제 시도 404**, Origin 없는 POST 403, 로그아웃 후 me 401, 재로그인 후 기록 그대로
+- 브라우저(배포 주소): 이름·판매 개수 −/+ → "쿠팡우유A가 5.3% 더 저렴해요!", 4개 = 총 33.2kg
+- 콜드 스타트: 잠든 서비스 깨우기 화면이 약 30초 표시 후 열림(배포 직후 측정, 15분 미사용 뒤 정식 측정은 아직)
+- 로컬 `npm test` 48개 통과
+
+**남은 문제 / 다음에 할 일**
+- ⚠️ **Supabase 대시보드 Auth 설정은 사용자가 직접**(MCP에 Auth 설정 도구 없음): 공개 가입 끄기(`Allow new users to sign up` off — 점검 시점엔 아직 켜져 있었음), Email → Secure email change 끄기·비밀번호 최소 8자·Letters and digits, URL Configuration → Site URL·Redirect URL = 배포 주소. 끝나면 `/auth/v1/settings`의 `disable_signup: true` 확인
+- 세션 1주일 제한(timebox)은 Supabase 유료 기능 → 무료에선 앱 쿠키 7일로 대신
+- Render 자동 배포(push 시)가 이 서비스에선 동작하지 않았음 → `render deploys create srv-dcid0ebl550s738hn40g --commit <sha> --confirm`으로 배포하거나 대시보드 Manual Deploy. Render MCP는 `unauthorized`(API 키 미반영)라 Render CLI 사용
+- Git Bash에서 render CLI에 `/api/...` 같은 경로를 넘기면 Windows 경로로 바뀜 → `MSYS_NO_PATHCONV=1` 붙이기(헬스체크 경로가 이렇게 망가져 배포가 멈췄던 원인)
+- 사용자가 남긴 다음 순서: M8 정리(README 사용 방법·캡처·짧은 시연 영상 `docs/media/`), 회고록 `retrospective.md`는 **사용자가 직접**(쓸 차례에 알려 주기)
