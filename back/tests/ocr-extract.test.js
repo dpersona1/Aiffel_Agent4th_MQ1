@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { extractCandidates } from '../../shared/ocr-extract.js';
+
+test('쇼핑몰 화면: 정가·판매가·배송비 중 판매가가 먼저, "8.3kg, 4개" → 8.3kg × 4', () => {
+  const text = [
+    '김명철 미야옹철 수의사 고양이모래 벤토나이트 카사바 카사벤토 마스터 8.3kg, 4개',
+    '183,600원',
+    '광고+ 38% 113,600원 3,000원 가격비교',
+    '중량 : 8.3kg',
+  ].join('\n');
+  const r = extractCandidates(text);
+  assert.equal(r.price[0], 113600);
+  assert.ok(r.price.includes(183600));
+  assert.ok(!r.price.includes(3000) || r.price.indexOf(3000) > 1);
+  assert.deepEqual(r.qty[0], { v: 8.3, unit: 'kg' });
+  assert.equal(r.pack[0], 4);
+});
+
+test('배송비·쿠폰·적립·단위가격 줄은 판매가 후보에서 뺀다', () => {
+  const r = extractCandidates('서울우유 1L x 6\n12,900원\n배송비 3,000원\n쿠폰 1,000원 할인\n100ml당 215원\n적립 129원');
+  assert.deepEqual(r.price, [12900]);
+  assert.deepEqual(r.qty[0], { v: 1, unit: 'l' });
+  assert.equal(r.pack[0], 6);
+});
+
+test('마트 가격표: OCR 오타(O→0, 띄어진 쉼표)도 읽는다', () => {
+  const r = extractCandidates('햇반 210g\n9, 98O원');
+  assert.deepEqual(r.price, [9980]);
+  assert.deepEqual(r.qty[0], { v: 210, unit: 'g' });
+});
+
+test('아무것도 없으면 빈 후보', () => {
+  assert.deepEqual(extractCandidates('안녕하세요'), { price: [], qty: [], pack: [] });
+  assert.deepEqual(extractCandidates(''), { price: [], qty: [], pack: [] });
+});

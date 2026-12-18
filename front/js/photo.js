@@ -1,6 +1,12 @@
 // 상품 사진: 찍기·가져오기·끌어다 놓기·Ctrl+V, 미리보기와 삭제.
-// 사진은 이 브라우저 안에만 있고 서버로 보내지 않는다. (OCR은 M5에서 onPhoto 자리에 연결)
+// 사진은 이 브라우저 안에만 있고 서버로 보내지 않는다. 사진이 들어오면 글자를 읽어 가격·용량·개수를 채운다(M5).
+import { readText } from './ocr.js';
+import { extractCandidates } from '/shared/ocr-extract.js';
+
 const $ = (id) => document.getElementById(id);
+const won = (v) => `${v.toLocaleString('ko-KR')}원`;
+let fillFields = () => {}; // compare-ui가 넘겨준다: (side, {price?, qty?, unit?, pack?}) => void
+const jobs = { A: 0, B: 0 }; // 사진을 지우거나 바꾸면 번호가 올라가 늦게 온 결과를 버린다
 const MAX_BYTES = 10 * 1024 * 1024;
 const SIDES = ['A', 'B'];
 const photos = { A: null, B: null }; // { file, url }
@@ -16,9 +22,52 @@ function show(side) {
   $(`photoTile${side}`).setAttribute('aria-label', photo ? `상품 ${side} 사진 다시 찍기` : `상품 ${side} 사진 찍기`);
 }
 
-function message(side, text) {
+function message(side, text, kind = 'error') {
   $(`photoMsg${side}`).textContent = text;
   $(`photoMsg${side}`).hidden = !text;
+  $(`photoMsg${side}`).dataset.kind = kind;
+}
+
+function setChoices(side, prices) {
+  const box = $(`photoChoices${side}`);
+  box.replaceChildren();
+  for (const v of prices.slice(0, 3)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'chip';
+    button.textContent = won(v);
+    button.setAttribute('aria-label', `판매가를 ${won(v)}으로 바꾸기`);
+    button.addEventListener('click', () => {
+      fillFields(side, { price: v });
+      message(side, `판매가를 ${won(v)}으로 바꿨어요.`, 'ok');
+    });
+    box.append(button);
+  }
+  box.hidden = box.childElementCount === 0;
+}
+
+async function readPhoto(side, file) {
+  const job = ++jobs[side];
+  setChoices(side, []);
+  message(side, '사진 속 글자를 읽는 중… (처음엔 10초쯤 걸려요)', 'info');
+  try {
+    const found = extractCandidates(await readText(file));
+    if (job !== jobs[side]) return; // 그사이 사진이 바뀜
+    const [price, ...otherPrices] = found.price;
+    const qty = found.qty[0];
+    const pack = found.pack[0];
+    if (!price && !qty) {
+      message(side, '가격을 찾지 못했어요. 직접 입력해 주세요.', 'error');
+      return;
+    }
+    fillFields(side, { price, qty: qty?.v, unit: qty?.unit, pack });
+    const parts = [price && `판매가 ${won(price)}`, qty && `용량 ${qty.v}${qty.unit === 'l' ? 'L' : qty.unit === 'ml' ? 'mL' : qty.unit}`, pack > 1 && `${pack}개`].filter(Boolean);
+    message(side, `${parts.join(' · ')} 채웠어요. 맞는지 확인해 주세요.${otherPrices.length ? ' 다른 가격:' : ''}`, 'ok');
+    setChoices(side, otherPrices);
+  } catch {
+    if (job !== jobs[side]) return;
+    message(side, '글자를 읽지 못했어요(인터넷 연결을 확인해 주세요). 직접 입력해 주세요.', 'error');
+  }
 }
 
 function select(side, file) {
@@ -31,12 +80,15 @@ function select(side, file) {
   if (photos[side]) URL.revokeObjectURL(photos[side].url);
   photos[side] = { file, url: URL.createObjectURL(file) };
   show(side);
+  readPhoto(side, file);
 }
 
 export function removePhoto(side) {
   if (photos[side]) URL.revokeObjectURL(photos[side].url);
   photos[side] = null;
+  jobs[side] += 1; // 읽는 중이던 결과는 버린다
   message(side, '');
+  setChoices(side, []);
   show(side);
 }
 
@@ -46,10 +98,11 @@ export function clearPhotos() {
 
 export function swapPhotos() {
   [photos.A, photos.B] = [photos.B, photos.A];
-  SIDES.forEach((side) => { message(side, ''); show(side); });
+  SIDES.forEach((side) => { jobs[side] += 1; message(side, ''); setChoices(side, []); show(side); });
 }
 
-export function initPhotos() {
+export function initPhotos({ onRead } = {}) {
+  if (onRead) fillFields = onRead;
   for (const side of SIDES) {
     const zone = $(`photoZone${side}`);
     const fileInput = $(`photoFile${side}`);

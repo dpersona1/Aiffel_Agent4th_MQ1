@@ -45,6 +45,11 @@ export function createApp(config, options = {}) {
   // ── 화면 ──
   const staticOptions = { dotfiles: 'ignore', index: 'index.html', extensions: false };
   app.use('/shared', express.static(path.join(root, 'shared'), staticOptions));
+  // 사진 글자 읽기 도구(Tesseract.js) — npm 패키지 파일을 그대로 제공(외부 스크립트 CDN 안 씀)
+  const modules = path.join(root, 'back', 'node_modules');
+  const vendorOptions = { ...staticOptions, index: false, maxAge: '7d' };
+  app.use('/vendor/tesseract', express.static(path.join(modules, 'tesseract.js', 'dist'), vendorOptions));
+  app.use('/vendor/tesseract-core', express.static(path.join(modules, 'tesseract.js-core'), vendorOptions));
   app.use(express.static(path.join(root, 'front'), staticOptions));
   app.use((req, res) => res.status(404).type('text/plain; charset=utf-8').send('페이지를 찾을 수 없어요.'));
 

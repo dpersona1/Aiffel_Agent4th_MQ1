@@ -9,11 +9,11 @@ export function securityHeaders({ production }) {
       useDefaults: false,
       directives: {
         'default-src': ["'self'"],
-        'script-src': ["'self'"],
+        'script-src': ["'self'", "'wasm-unsafe-eval'"], // wasm: 사진 글자 읽기(Tesseract)
         'style-src': ["'self'"],
         'img-src': ["'self'", 'data:', 'blob:'], // blob: 사진 미리보기
         'font-src': ["'self'"],
-        'connect-src': ["'self'"],
+        'connect-src': ["'self'", 'https://cdn.jsdelivr.net'], // 글자 인식 학습 데이터(kor/eng)
         'object-src': ["'none'"],
         'base-uri': ["'self'"],
         'form-action': ["'self'"],

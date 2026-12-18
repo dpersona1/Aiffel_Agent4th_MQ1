@@ -371,3 +371,13 @@ button { cursor: pointer; }
 .guest-box .field-note { margin: 8px 0 0; }
 .guest-or { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; font-size: 12px; font-weight: 750; color: var(--sub); }
 .guest-or::before, .guest-or::after { content: ""; flex: 1; border-top: 1px dashed var(--border); }
+
+/* 사진 글자 읽기 결과 */
+.photo-msg[data-kind="info"] { color: var(--sub); }
+.photo-msg[data-kind="ok"] { color: var(--best-ink); }
+.photo-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 6px; grid-column: 1 / -1; }
+.photo-choices .chip {
+  border: 1px solid var(--border); border-radius: 999px; background: var(--input); color: var(--ink);
+  padding: 5px 11px; font-size: 13px; font-weight: 750; cursor: pointer;
+}
+.photo-choices .chip:hover { border-color: var(--accent); }

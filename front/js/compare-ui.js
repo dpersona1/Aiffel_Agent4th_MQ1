@@ -326,7 +326,21 @@ function reset() {
 export function initCompare(options = {}) {
   onCompared = options.onCompared || null;
   buildCards();
-  initPhotos();
+  // 사진에서 읽은 값 채우기 → 입력한 것과 똑같이 처리(input 이벤트)
+  initPhotos({
+    onRead(side, { price, qty, unit, pack }) {
+      const set = (id, value) => {
+        if (value === undefined || value === null) return;
+        const el = $(id);
+        el.value = String(value);
+        el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+      };
+      set(`price${side}`, price);
+      set(`qty${side}`, qty);
+      set(`unit${side}`, unit);
+      if (pack) set(`pack${side}`, pack);
+    },
+  });
   applySavedChoices();
   const form = $('compareForm');
 
