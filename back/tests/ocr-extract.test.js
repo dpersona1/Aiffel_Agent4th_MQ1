@@ -55,3 +55,11 @@ test('kg 오인식 여러 모양: 8.3\\9 · 8.369 · 8.3&9 · 8.3k9 → 8.3kg', 
     assert.deepEqual(extractCandidates(s).qty[0], { v: 8.3, unit: 'kg' }, s);
   }
 });
+
+test('모니터를 찍은 휴대폰 사진(실제 OCR 결과): 8,900원 · 9kg · 1개, "3,000원 포함"은 제외', () => {
+  const text = 'CRUD 듀얼퍼펙트 고양이 모래 카사바 969 1개            컴\n*482 .11건리뷰                                a\n최저 8,900원 10008 sw                          3\n9 a            최저가 사러가기 >\nBODO &3.0008 포함                             is\n최저 8,900원 3,000원 포함';
+  const r = extractCandidates(text);
+  assert.deepEqual(r.price, [8900]);
+  assert.deepEqual(r.qty[0], { v: 9, unit: 'kg' });
+  assert.equal(r.pack[0], 1);
+});

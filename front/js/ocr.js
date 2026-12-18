@@ -1,6 +1,6 @@
 // 사진 글자 읽기(OCR) — 이 브라우저 안에서만 한다. 사진은 서버로 보내지 않는다.
 // Tesseract.js를 처음 쓸 때만 불러오고, 워커 하나를 A/B가 차례로 나눠 쓴다(TECH_SPEC §9).
-const TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = 45_000;
 let workerPromise = null;
 let queue = Promise.resolve();
 
@@ -34,20 +34,24 @@ async function getWorker() {
 
 /**
  * 글자 읽기 좋게 다듬기
- * - 크기: 긴 변을 약 2000px로(휴대폰 사진은 줄이고, 작은 스크린샷은 키움)
+ * - 크기: 휴대폰 사진(큰 사진)은 긴 변 1400px로 줄이고 살짝 흐리게(모니터 줄무늬·잡티 제거),
+ *   작은 스크린샷은 폭 1600px쯤으로 키움
  * - 흑백 + 대비 늘리기(어둡거나 흐린 사진 보정)
  * 휴대폰 사진의 회전 정보(EXIF)는 createImageBitmap이 반영한다.
  */
 async function prepare(file) {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   const long = Math.max(bitmap.width, bitmap.height);
-  const scale = Math.min(3, 2000 / long);
+  const photo = long > 1300;
+  const scale = photo ? 1400 / long : Math.min(3, 1600 / bitmap.width);
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingQuality = 'high';
+  if (photo) ctx.filter = 'blur(1.2px)'; // 지원 안 하는 브라우저는 그냥 지나감
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  ctx.filter = 'none';
   bitmap.close();
 
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
