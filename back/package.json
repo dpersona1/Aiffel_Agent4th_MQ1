@@ -1,0 +1,14 @@
+{
+  "name": "whats-cheaper-server",
+  "private": true,
+  "type": "module",
+  "description": "뭐가 더 싸지? 서버 (front/ 정적 파일 제공, M2부터 API 추가)",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test tests/"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}
