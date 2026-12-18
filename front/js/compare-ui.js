@@ -186,7 +186,7 @@ function renderResult(r, names) {
     if (item.shipping) parts.push(`배송 +${formatWon(item.shipping)}`);
     if (item.points) parts.push(`적립금 −${formatWon(item.points)}`);
     const nb = (t) => t.replaceAll(' ', '\u00a0'); // 항목 중간에서 줄이 바뀌지 않게
-    const how = parts.length ? [`판매가 ${formatWon(item.salePrice)}`, ...parts].map(nb).join(' ') : '쿠폰·포인트 없음';
+    const how = parts.length ? [`판매가 ${formatWon(item.salePrice)}`, ...parts].map(nb).join(' ') : '쿠폰·적립금 없음';
     rows.push([`${who} 체감가`, `${formatWon(item.comparePrice)} · 총 ${qtyText(item)}`, how]);
   }
   const list = $('breakdown');

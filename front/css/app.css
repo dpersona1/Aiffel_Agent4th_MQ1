@@ -404,3 +404,12 @@ body { font-size: 16px; } .field > label, .field > .label { font-size: 14px; }
 
 /* 체감가 계산 내역 */
 .breakdown dd.breakdown-how { margin-top: 1px; font-size: 12px; font-weight: 600; color: var(--muted); }
+
+/* 사진 안내 한 줄: 사진을 넣거나 메시지가 나오면 숨김 */
+.photo-hint { margin: 2px 0 0; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.photo-zone:has(.photo-msg:not([hidden])) .photo-hint, .photo-zone:has(img:not([hidden])) .photo-hint { display: none; }
+@media (max-width: 560px) {
+  .photo-tile { grid-row: span 2; }
+  .photo-pick { align-self: end; }
+  .photo-hint { align-self: start; text-align: left; margin: 0; padding-left: 6px; }
+}
