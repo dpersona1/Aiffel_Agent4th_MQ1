@@ -51,8 +51,19 @@ async function readPhoto(side, file) {
   setChoices(side, []);
   message(side, '사진 속 글자를 읽는 중… (처음엔 10초쯤 걸려요)', 'info');
   try {
-    const found = extractCandidates(await readText(file));
+    let found = extractCandidates(await readText(file));
     if (job !== jobs[side]) return; // 그사이 사진이 바뀜
+    if (!found.price.length) {
+      // 가격표처럼 글자가 띄엄띄엄 있으면 다른 방식으로 한 번 더
+      message(side, '한 번 더 꼼꼼히 읽는 중…', 'info');
+      const again = extractCandidates(await readText(file, { sparse: true }));
+      if (job !== jobs[side]) return;
+      found = {
+        price: again.price,
+        qty: found.qty.length ? found.qty : again.qty,
+        pack: found.pack.length ? found.pack : again.pack,
+      };
+    }
     const [price, ...otherPrices] = found.price;
     const qty = found.qty[0];
     const pack = found.pack[0];

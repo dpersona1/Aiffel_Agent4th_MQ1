@@ -32,27 +32,52 @@ async function getWorker() {
   return workerPromise;
 }
 
-/** 작은 스크린샷은 글자가 작아 잘 못 읽는다 → 폭 1600px쯤으로 키워서 읽는다(큰 사진은 그대로) */
+/**
+ * 글자 읽기 좋게 다듬기
+ * - 크기: 긴 변을 약 2000px로(휴대폰 사진은 줄이고, 작은 스크린샷은 키움)
+ * - 흑백 + 대비 늘리기(어둡거나 흐린 사진 보정)
+ * 휴대폰 사진의 회전 정보(EXIF)는 createImageBitmap이 반영한다.
+ */
 async function prepare(file) {
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(3, Math.max(1, 1600 / bitmap.width));
-    if (scale === 1) { bitmap.close(); return file; }
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    const ctx = canvas.getContext('2d');
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    return canvas;
-  } catch {
-    return file;
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const long = Math.max(bitmap.width, bitmap.height);
+  const scale = Math.min(3, 2000 / long);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const px = image.data;
+  const histogram = new Uint32Array(256);
+  for (let i = 0; i < px.length; i += 4) {
+    const y = Math.round(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+    px[i] = y;
+    histogram[y] += 1;
   }
+  // 가장 어두운 2%·밝은 2%를 기준으로 밝기 범위를 넓힌다
+  const total = px.length / 4;
+  let low = 0; let high = 255; let seen = 0;
+  for (let v = 0; v < 256; v += 1) { seen += histogram[v]; if (seen > total * 0.02) { low = v; break; } }
+  seen = 0;
+  for (let v = 255; v >= 0; v -= 1) { seen += histogram[v]; if (seen > total * 0.02) { high = v; break; } }
+  const range = Math.max(1, high - low);
+  for (let i = 0; i < px.length; i += 4) {
+    const y = Math.max(0, Math.min(255, ((px[i] - low) * 255) / range));
+    px[i] = px[i + 1] = px[i + 2] = y;
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
 }
 
-/** 사진 → 읽은 글자. 여러 장이면 차례대로. 30초 넘으면 실패로 본다. */
-export function readText(file) {
+/**
+ * 사진 → 읽은 글자. 여러 장이면 차례대로. 30초 넘으면 실패로 본다.
+ * sparse: true면 "흩어진 글자" 방식(가격표처럼 글자가 띄엄띄엄 있을 때)으로 읽는다.
+ */
+export function readText(file, { sparse = false } = {}) {
   const job = queue.then(async () => {
     const worker = await getWorker();
     let timer;
@@ -60,7 +85,12 @@ export function readText(file) {
       timer = setTimeout(() => reject(new Error('시간이 너무 오래 걸려요.')), TIMEOUT_MS);
     });
     try {
-      const result = await Promise.race([prepare(file).then((image) => worker.recognize(image)), timeout]);
+      const work = (async () => {
+        const image = await prepare(file).catch(() => file);
+        await worker.setParameters({ tessedit_pageseg_mode: sparse ? '11' : '3' });
+        return worker.recognize(image);
+      })();
+      const result = await Promise.race([work, timeout]);
       return result.data.text || '';
     } finally {
       clearTimeout(timer);
