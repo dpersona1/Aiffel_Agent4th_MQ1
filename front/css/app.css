@@ -381,3 +381,23 @@ button { cursor: pointer; }
   padding: 5px 11px; font-size: 13px; font-weight: 750; cursor: pointer;
 }
 .photo-choices .chip:hover { border-color: var(--accent); }
+
+/* ── 딸기우유 몽글(시안 1, 2026-12-18 선택): 주아(제목·숫자) + 고운돋움(본문) ── */
+:root:not([data-theme="dark"]) { --bg:#fff6f8; --accent:#d94f78; --accent-soft:#ffe8ef; --border:#f6d9e1; --btn:#e0577f; --btn-text:#fff; --best-bg:#e2f6ee; --best-ink:#1f7a5c; --best-bar:#6fd0ad;
+  --hero: linear-gradient(135deg,#ffe3ec 0%,#ffeede 60%,#e6f7ef 100%); --shadow: 0 12px 34px #f2a3b833; }
+
+body { font-family: 'Gowun Dodum', "Malgun Gothic", sans-serif; }
+h1, h2, .auth-brand, .primary, .guest-button, .rate b, .result h2, .input-wrap input, .card-title, .letter, .badge, .section-head h2, .auth-tabs button, .secondary, .history-names { font-family: 'Jua', "Malgun Gothic", sans-serif; font-weight: 400; letter-spacing: -.01em; }
+
+.cards, .result, .auth-layout { border-radius: 30px; border-width: 2px; }
+.primary { border-radius: 999px; box-shadow: 0 8px 0 #b93e60, 0 12px 24px #e0577f44; font-size: 20px; }
+.primary:active { transform: translateY(4px); box-shadow: 0 4px 0 #b93e60; }
+.input-wrap, .photo-zone { border-radius: 18px; border-width: 2px; }
+.hero { border-radius: 30px; } .hero-copy h1 { font-size: clamp(34px,7vw,48px); color:#d94f78; }
+.letter { width: 34px; height: 34px; font-size: 18px; background:#ff9fb7; color:#fff; }
+body { font-size: 16px; } .field > label, .field > .label { font-size: 14px; }
+
+:root[data-theme="dark"] { --btn:#ff9fb7; --btn-text:#3a1d2a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme]) { --btn:#ff9fb7; --btn-text:#3a1d2a; } }
+:root[data-theme="dark"] .primary { box-shadow: 0 8px 0 #c76a86, 0 12px 24px #0004; }
+:root[data-theme="dark"] .hero-copy h1 { color: var(--hero-ink); }
