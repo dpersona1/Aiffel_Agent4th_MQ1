@@ -347,3 +347,11 @@ button { cursor: pointer; }
   .result:not([hidden]) { animation: pop .25s ease-out; }
   @keyframes pop { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 }
+
+/* 판매 개수 − / + */
+.input-wrap.stepper input { text-align: center; }
+.input-wrap.stepper .step {
+  flex: none; width: 44px; align-self: stretch; border: 0; background: transparent;
+  color: var(--text, inherit); font-size: 22px; font-weight: 700; cursor: pointer;
+}
+.input-wrap.stepper .step:active { opacity: .6; }

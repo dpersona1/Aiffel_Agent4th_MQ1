@@ -144,16 +144,17 @@
       <div class="input-wrap"><input id="qty@" type="text" inputmode="decimal" autocomplete="off" maxlength="13" placeholder="3" enterkeyhint="next"><select id="unit@" aria-label="상품 @ 단위"><option value="g">g</option><option value="kg" selected>kg</option><option value="ml">mL</option><option value="l">L</option><option value="ea">개</option></select></div>
     </div>
 
+    <div class="field">
+      <label for="pack@">판매 개수</label>
+      <div class="input-wrap stepper"><button type="button" class="step" data-step="-1" data-target="pack@" aria-label="상품 @ 개수 줄이기">−</button><input id="pack@" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="1" enterkeyhint="next"><span class="suffix">개</span><button type="button" class="step" data-step="1" data-target="pack@" aria-label="상품 @ 개수 늘리기">+</button></div>
+    </div>
+
     <details class="options" id="options@">
       <summary><span class="options-title">혜택·옵션</span><span class="options-summary" id="optionsSummary@"></span></summary>
       <div class="options-body">
         <div class="field full">
           <label for="name@">상품 이름</label>
           <div class="input-wrap small text"><input id="name@" type="text" autocomplete="off" maxlength="40" placeholder="예: 서울우유 1L" enterkeyhint="next"></div>
-        </div>
-        <div class="field">
-          <label for="pack@">묶음 개수</label>
-          <div class="input-wrap small"><span class="prefix">×</span><input id="pack@" type="text" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="1" enterkeyhint="next"><span class="suffix">개</span></div>
         </div>
         <div class="field">
           <span class="label" id="promoLabel@">행사</span>

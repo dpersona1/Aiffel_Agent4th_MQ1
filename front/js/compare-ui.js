@@ -330,6 +330,16 @@ export function initCompare(options = {}) {
   applySavedChoices();
   const form = $('compareForm');
 
+  // 판매 개수 − / + 버튼 (1~999개)
+  form.addEventListener('click', (event) => {
+    const button = event.target.closest?.('button.step');
+    if (!button) return;
+    const input = $(button.dataset.target);
+    const now = Number.parseInt(input.value, 10) || 1;
+    input.value = String(Math.min(999, Math.max(1, now + Number(button.dataset.step))));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+
   form.addEventListener('input', (event) => {
     const input = event.target;
     if (input instanceof HTMLInputElement && input.type === 'text') {
