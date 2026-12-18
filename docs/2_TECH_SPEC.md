@@ -29,7 +29,7 @@
 ├─ front/                 화면 (정적 파일)
 │  ├─ index.html          로그인·비교·기록·설정을 한 페이지에서 화면 전환
 │  ├─ css/app.css         프로토타입 CSS 정리본(최종 파스텔 테마만)
-│  ├─ js/                 app.js(화면 전환) · auth.js · compare-ui.js · ocr.js · history.js · pwa.js
+│  ├─ js/                 app.js(화면 전환·자동 저장) · auth.js · compare-ui.js · history-ui.js(내 기록) · toast.js · ocr.js · pwa.js
 │  ├─ img/                고양이 일러스트, 결과 고양이 3종, 앱 아이콘
 │  ├─ manifest.webmanifest
 │  └─ sw.js               서비스 워커(화면 파일만 캐시, API는 캐시 안 함)
@@ -92,7 +92,7 @@ create index on public.comparisons (user_id, created_at desc);
 ### 4-2. 행 수준 보안(RLS)
 - **두 테이블 모두 RLS 켬.**
 - `profiles`: 본인 행 `select`만 허용. 생성·수정은 서버(비밀 키)만.
-- `comparisons`: `select`, `insert`, `delete` 모두 `user_id = auth.uid()`인 행만. `update`는 정책 없음(수정 불가).
+- `comparisons`: `select`, `insert`, `delete` 모두 `user_id = auth.uid()`인 행만. `update`는 정책·권한 없음(수정 불가). `authenticated`의 insert 권한은 내용 칸(`item_a, item_b, include_points, winner, saving_pct`)에만 줘서 `user_id`는 늘 DB 기본값 `auth.uid()`가 된다. `item_a/b`는 JSON 객체·2KB 이하, `saving_pct` 0~100 제약.
 - 서버는 기록 API를 처리할 때 **사용자의 접속 토큰으로** Supabase를 호출한다 → RLS가 그대로 적용된다. 비밀 키(service role)는 인증 관리(§5)에만 쓴다.
 - `anon` 역할에는 아무 권한도 주지 않는다.
 - 배포 전 Supabase 보안 점검 도구(advisor)를 돌려 경고 0개를 확인한다.
@@ -149,9 +149,9 @@ Supabase Auth는 **이메일**로 사용자를 식별한다. 우리는 **닉네�
 | POST | /api/auth/email | ✓ | 이메일 등록·변경 |
 | POST | /api/auth/forgot | ✗ | 비밀번호 찾기 메일 |
 | POST | /api/auth/reset | (토큰) | 새 비밀번호 설정 |
-| GET | /api/history | ✓ | 내 기록 목록(최신 50개, 페이지) |
-| POST | /api/history | ✓ | 기록 저장(서버가 결과 재계산) |
-| DELETE | /api/history/:id | ✓ | 기록 삭제 |
+| GET | /api/history | ✓ | 내 기록 목록(최신 50개, `?before=<마지막 id>`로 다음 쪽, `{items, more}`) |
+| POST | /api/history | ✓ | 기록 저장 `{a, b, includePoints}` — 정해진 칸만 받아 글자로 저장, 결과는 서버가 재계산(보낸 winner 등 무시), 100개 초과분 삭제 |
+| DELETE | /api/history/:id | ✓ | 기록 삭제(남의 기록·없는 기록은 404). 화면은 5초 되돌리기 뒤에 보냄 |
 | GET | /api/health | ✗ | 서버 상태(콜드 스타트 확인용) |
 
 - 요청·응답은 JSON. 오류는 `{ "error": "사용자에게 보여줄 한국어 문장" }` 형태로 통일하고, 내부 오류 내용은 숨긴다.

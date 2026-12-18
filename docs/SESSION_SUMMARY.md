@@ -81,3 +81,28 @@
 - 새 테이블은 `auto_expose_new_tables: false`라서 마이그레이션에 **GRANT를 직접** 써야 API로 보인다(profiles 마이그레이션 참고: anon 권한 없음, authenticated에 필요한 것만).
 - 상태를 바꾸는 요청은 Origin + `Content-Type: application/json`이 필수(`front/js/api.js`의 `request()`가 자동으로 붙임). DELETE도 본문 `{}`와 함께 보내면 됨.
 - 테스트 도우미(가입·쿠키·임의 포트 서버)는 `back/tests/auth.test.js` 위쪽 함수를 참고. 요청 제한은 `createApp(config, { rateLimit: { max: 1000 } })`로 테스트에서 넉넉하게.
+
+---
+
+## M3. 비교 기록 (2026-12-18)
+
+**바뀐 파일**
+- `DB/supabase/migrations/20261218000002_comparisons.sql`: `comparisons`(TECH_SPEC §4-1 그대로 + `item_a/b`는 JSON 객체·2KB 이하, `saving_pct` 0~100 제약), 인덱스 `(user_id, created_at desc, id desc)`, RLS 켬, 정책 select·insert(with check)·delete 모두 본인만, update 정책 없음. 권한: anon 없음, authenticated는 select·delete + **insert는 내용 칸만**(user_id는 항상 DB 기본값 `auth.uid()`)
+- `back/routes/history.js`: 모든 DB 호출을 `supabase.user(req.accessToken)`로(RLS 적용, admin 안 씀). GET 최신 50개 + `?before=<id>`·`more`, POST는 정해진 칸만 골라 글자로 정리 → `shared/compare.js`로 재계산(보낸 winner·savingPct·user_id 무시) → 저장 → 100개 넘은 오래된 것 삭제, DELETE는 0건이면 404(남의 기록 포함). `back/app.js`에 `/api/history` 연결
+- 프론트: `front/js/history-ui.js`(목록·불러오기·삭제 대기 5초·되돌리기·창 닫을 때 keepalive로 확정), `front/js/toast.js`(버튼 달린 토스트, 비교 화면과 공용), `api.js`(+listHistory·saveHistory·deleteHistory), `compare-ui.js`(`calculate({save})`, `loadComparison`), `app.js`(화면 3개 전환, `#history` + 뒤로 가기, 자동 저장, 로그아웃 전 삭제 확정), `index.html`(메뉴 "내 비교 기록", 기록 화면), `app.css`(기록 목록·토스트 버튼)
+- 문서: TECH_SPEC §4-2·§6·폴더 구조, WORK_UNITS M3 체크, README 진행 상황, DESIGN_HANDOFF 협업 기록
+
+**테스트 결과**
+- `npm.cmd test` → 48개 모두 통과(새 `back/tests/history.test.js` 11개): 로그인 없이 목록·저장·삭제 401, 저장 후 목록에 같은 입력값, 조작한 winner/savingPct/user_id 무시하고 B 5%로 저장, 묶음·2+1·쿠폰 %·배송비·적립 반영 재계산, 잘못된 입력 9종 400(저장 안 됨), HTML 이름은 글자 그대로, 계정 A가 B 기록 조회·삭제 → API 404·목록에 없음, A 토큰으로 DB 직접 select·delete·update·남의 user_id insert 모두 실패, anon 조회·추가 실패, Origin 없는 DELETE 403·이상한 id 404, 100개 보관(가장 오래된 것 삭제)·50개씩 페이지, 계정 삭제 시 기록도 삭제
+- 브라우저(미리보기 3000번, PC·375px·다크): 비교하기 3번 → 기록 3건(예시·불러오기는 저장 안 됨), ☰ → 내 비교 기록, `<img src=x onerror=…>` 이름이 글자로 표시, 탭 → 값·결과 채워지고 주소가 비교 화면으로, 삭제 → 토스트 → 되돌리기 시 서버 요청 없음, 5초 지나면 서버에서 삭제, 빈 목록 문구, "← 비교로"·브라우저 뒤로/앞으로, 새로고침해도 기록 화면 유지, 삭제 대기 중 로그아웃해도 삭제 확정, CSP 등 콘솔 오류 없음. 확인용 로컬 계정은 끝나고 지움
+
+**남은 문제 / 다음에 할 일**
+- 기록 화면 줄에는 이름·결과·날짜만. 묶음·행사 같은 옵션은 불러온 뒤 "혜택·옵션" 요약 줄에서 보임.
+- 같은 값을 불러와 다시 "비교하기"를 누르면 새 기록으로 한 번 더 저장됨(사용자가 다시 비교한 것으로 봄).
+- 삭제 대기 중 브라우저가 강제 종료되면(pagehide 없이) 그 삭제는 안 될 수 있음 — 기록이 남는 쪽이라 안전.
+- M4: 클라우드 Supabase에 마이그레이션 2개 적용 후 advisor 확인, 온라인에서 두 계정 교차 확인(체크리스트 §3-3).
+
+**다음 세션(M4)이 알아야 할 것**
+- 마이그레이션은 `DB/supabase/migrations/`의 2개(profiles, comparisons). 순서대로 적용.
+- 기록 API도 Origin·JSON 검사를 거치므로 배포 주소가 `APP_ORIGINS` 또는 요청 Host와 맞아야 저장·삭제가 됨.
+- 테스트 `history.test.js`는 로컬 Supabase가 꺼져 있으면 건너뜀.
