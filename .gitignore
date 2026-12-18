@@ -1,0 +1,36 @@
+# ── 비밀 정보 (절대 올리지 않음) ──
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ── 의존성 · 빌드 결과물 ──
+node_modules/
+dist/
+build/
+coverage/
+
+# ── 로그 · 임시 파일 ──
+*.log
+npm-debug.log*
+*.tmp
+
+# ── Supabase CLI 로컬 상태 ──
+supabase/.temp/
+supabase/.branches/
+DB/supabase/.temp/
+DB/supabase/.branches/
+
+# ── 개인 설정 (내 컴퓨터 전용) ──
+.claude/settings.local.json
+.vscode/
+.idea/
+
+# ── 배포용이 아닌 원본 묶음 ──
+*.zip
+
+# ── OS 파일 ──
+.DS_Store
+Thumbs.db
+desktop.ini
