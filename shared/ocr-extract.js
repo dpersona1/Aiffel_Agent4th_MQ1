@@ -34,24 +34,31 @@ export function extractCandidates(text) {
     // 가격: "113,600원" / "₩113,600". 배송비·쿠폰·적립·단위가격(100g당) 줄은 뺀다
     const skip = /배송|택배|쿠폰|적립|포인트|캐시백|할인\s*금액|당\s*[\d,]+\s*원|[\d.]+\s*(?:g|ml|kg|l|개)\s*당/i.test(line);
     if (!skip) {
-      for (const m of line.matchAll(/(?:₩\s*)?(\d{1,3}(?:,\d{3})+|\d{3,7})\s*(?:원|₩)|₩\s*(\d{1,3}(?:,\d{3})+|\d{3,7})/g)) {
-        const v = num(m[1] ?? m[2]);
+      const addPrice = (s) => {
+        const v = num(String(s).replace(/\./g, ','));
         if (Number.isInteger(v) && v >= 100 && v <= 100000000 && !prices.includes(v)) prices.push(v);
-      }
+      };
+      for (const m of line.matchAll(/(?:₩\s*)?(\d{1,3}(?:,\d{3})+|\d{3,7})\s*(?:원|₩)|₩\s*(\d{1,3}(?:,\d{3})+|\d{3,7})/g)) addPrice(m[1] ?? m[2]);
+      // OCR은 "원"을 놓치거나 8·2로 읽고, 쉼표를 점으로 읽곤 한다:
+      // "113,600"(쉼표 묶음은 원 없이도 가격) · "183.6008"(= 183,600원)
+      for (const m of line.matchAll(/(?<![\d.,])(\d{1,3}(?:,\d{3})+)(?![\d.,])/g)) addPrice(m[1]);
+      for (const m of line.matchAll(/(?<![\d.,])(\d{1,3}(?:\.\d{3})+)[82](?![\d.,])/g)) addPrice(m[1]);
     }
+    // OCR이 "kg"를 "69"·"k9"로 읽은 경우: "8.369" → 8.3kg (소수 뒤에 붙은 경우만)
+    const fixedKg = lower.replace(/(\d+\.\d)(?:69|k9|kq)(?![\d])/g, '$1kg');
 
     // "8.3kg, 4개" · "1L x 6" · "500ml×12입" → 한 개 용량 + 판매 개수
-    for (const m of lower.matchAll(/(\d+(?:\.\d+)?)\s*(kg|ml|g|l)\s*(?:[,xX×*]|\s)\s*(\d{1,3})\s*(개|입|팩|봉|병|캔|ea)?/g)) {
+    for (const m of fixedKg.matchAll(/(\d+(?:\.\d+)?)\s*(kg|ml|g|l)\s*(?:[,xX×*]|\s)\s*(\d{1,3})\s*(개|입|팩|봉|병|캔|ea)?/g)) {
       if (!m[4] && !/[xX×*]/.test(m[0])) continue; // "8.3kg 4" 처럼 단위 없는 숫자는 무시
       addQty(num(m[1]), UNIT[m[2]]);
       addPack(num(m[3]));
     }
     // 그냥 용량: "3kg", "900 ml", "2리터"
-    for (const m of lower.matchAll(/(\d+(?:\.\d+)?)\s*(킬로그램|밀리리터|그램|리터|kg|ml|g|l)(?![a-z])/g)) {
+    for (const m of fixedKg.matchAll(/(\d+(?:\.\d+)?)\s*(킬로그램|밀리리터|그램|리터|kg|ml|g|l)(?![a-z])/g)) {
       addQty(num(m[1]), UNIT[m[2]]);
     }
     // 개수만: "30개입", "총 4개", "x 6"
-    for (const m of lower.matchAll(/(?:총\s*|[xX×*]\s*)?(\d{1,3})\s*(?:개입|개|입|팩|봉)(?![가-힣]*당)/g)) addPack(num(m[1]));
+    for (const m of fixedKg.matchAll(/(?:총\s*|[xX×*]\s*)?(\d{1,3})\s*(?:개입|개|입|팩|봉)(?![가-힣]*당)/g)) addPack(num(m[1]));
   }
 
   // 판매가는 보통 정가(취소선)보다 작고, 화면에서 큰 금액 중 하나 → 큰 값 절반 이상인 것 중 가장 작은 것을 먼저

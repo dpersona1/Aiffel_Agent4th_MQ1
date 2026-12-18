@@ -32,6 +32,25 @@ async function getWorker() {
   return workerPromise;
 }
 
+/** 작은 스크린샷은 글자가 작아 잘 못 읽는다 → 폭 1600px쯤으로 키워서 읽는다(큰 사진은 그대로) */
+async function prepare(file) {
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(3, Math.max(1, 1600 / bitmap.width));
+    if (scale === 1) { bitmap.close(); return file; }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    return canvas;
+  } catch {
+    return file;
+  }
+}
+
 /** 사진 → 읽은 글자. 여러 장이면 차례대로. 30초 넘으면 실패로 본다. */
 export function readText(file) {
   const job = queue.then(async () => {
@@ -41,7 +60,7 @@ export function readText(file) {
       timer = setTimeout(() => reject(new Error('시간이 너무 오래 걸려요.')), TIMEOUT_MS);
     });
     try {
-      const result = await Promise.race([worker.recognize(file), timeout]);
+      const result = await Promise.race([prepare(file).then((image) => worker.recognize(image)), timeout]);
       return result.data.text || '';
     } finally {
       clearTimeout(timer);

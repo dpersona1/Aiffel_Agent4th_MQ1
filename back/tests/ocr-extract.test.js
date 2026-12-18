@@ -34,3 +34,12 @@ test('아무것도 없으면 빈 후보', () => {
   assert.deepEqual(extractCandidates('안녕하세요'), { price: [], qty: [], pack: [] });
   assert.deepEqual(extractCandidates(''), { price: [], qty: [], pack: [] });
 });
+
+test('실제 OCR 결과(원→8/2, kg→69, 쉼표→점 오인식)에서도 113,600원 · 8.3kg · 4개', () => {
+  const text = '김명철 미야옹철 수의사 고양이모래 벤토나이트 카사바 카사벤토 마스터 8.369, 4개\n183.6008\n1+ 38% 113,600 30002 가격비교\n= 가격 22 2026.12.18. =\nHE : 카사바 . 중량 : 8.369 모래기능 : 탈취효과, 먼지날림방지\n※4.85(1.7만) - 018,000 ㆍ찜 207 ㆍ등록일 2025.02.';
+  const r = extractCandidates(text);
+  assert.equal(r.price[0], 113600);
+  assert.ok(r.price.includes(183600));
+  assert.deepEqual(r.qty[0], { v: 8.3, unit: 'kg' });
+  assert.equal(r.pack[0], 4);
+});
