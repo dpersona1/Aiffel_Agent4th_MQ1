@@ -1,0 +1,29 @@
+# 가성비냥 배포 설정 (Render Blueprint) — docs/2_TECH_SPEC.md §11-3
+# 비밀 키(SUPABASE_SECRET_KEY)는 여기에 쓰지 않는다: sync:false → Render 대시보드에서 직접 입력.
+services:
+  - type: web
+    name: gasungbinyang
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm install --prefix back
+    startCommand: node back/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: TRUST_PROXY
+        value: "1"
+      - key: APP_ORIGINS
+        value: https://gasungbinyang.onrender.com
+      - key: SITE_URL
+        value: https://gasungbinyang.onrender.com
+      - key: SUPABASE_URL
+        value: https://diguorlmqztzznxahcat.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_1fasfS50yZjRndlW9F4_3w_COuS3_IL
+      - key: SUPABASE_SECRET_KEY
+        sync: false
