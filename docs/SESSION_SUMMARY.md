@@ -134,4 +134,6 @@
 - Render 자동 배포(push 시)가 이 서비스에선 동작하지 않았음 → `render deploys create srv-dcid0ebl550s738hn40g --commit <sha> --confirm`으로 배포하거나 대시보드 Manual Deploy. Render MCP는 `unauthorized`(API 키 미반영)라 Render CLI 사용
 - Git Bash에서 render CLI에 `/api/...` 같은 경로를 넘기면 Windows 경로로 바뀜 → `MSYS_NO_PATHCONV=1` 붙이기(헬스체크 경로가 이렇게 망가져 배포가 멈췄던 원인)
 - **M4 뒤 추가 변경(사용자 요청)**: 비밀번호 4~8자, 가입 이메일 칸 제거, 질문·답 비밀번호 찾기(`POST /api/auth/reset`, 요청 제한 15분 10회 실패, 성공 시 다른 기기 세션 끊고 바로 로그인). 마이그레이션 `20261218000003_recovery_question.sql`(profiles에 `recovery_question`·`recovery_hash`, authenticated는 보여도 되는 칸만 select). 테스트 49개 통과. 클라우드 계정은 사용자 요청으로 모두 삭제(0개에서 다시 시작)
+- **비회원 모드(사용자 요청)**: 로그인 칸 맨 위 "🐾 로그인 없이 바로 쓰기" → 비교만, `/api/history` 호출 없음(배포 주소에서 확인), 메뉴는 "비회원으로 쓰는 중"·"로그인 / 회원가입"
+- Gemini(nanobanana MCP)는 `GEMINI_API_KEY`가 없어 아직 연결 안 됨 → 사용자가 AI Studio에서 키 복사 후 `scripts/set-gemini-key.ps1` 실행, 앱 재시작
 - 사용자가 남긴 다음 순서: M8 정리(README 사용 방법·캡처·짧은 시연 영상 `docs/media/`), 회고록 `retrospective.md`는 **사용자가 직접**(쓸 차례에 알려 주기)
