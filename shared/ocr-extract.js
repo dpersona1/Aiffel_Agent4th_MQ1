@@ -32,7 +32,7 @@ export function extractCandidates(text) {
     const lower = line.toLowerCase();
 
     // 가격: "113,600원" / "₩113,600". 배송비·쿠폰·적립·단위가격(100g당) 줄은 뺀다
-    const skip = /배송|택배|쿠폰|적립|포인트|캐시백|할인\s*금액|당\s*[\d,]+\s*원|[\d.]+\s*(?:g|ml|kg|l|개)\s*당/i.test(line);
+    const skip = /배송|택배|구매|리뷰|후기|찜|등록일|쿠폰|적립|포인트|캐시백|할인\s*금액|당\s*[\d,]+\s*원|[\d.]+\s*(?:g|ml|kg|l|개)\s*당/i.test(line);
     if (!skip) {
       const addPrice = (s) => {
         const v = num(String(s).replace(/\./g, ','));

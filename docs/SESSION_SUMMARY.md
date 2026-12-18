@@ -137,3 +137,23 @@
 - **비회원 모드(사용자 요청)**: 로그인 칸 맨 위 "🐾 로그인 없이 바로 쓰기" → 비교만, `/api/history` 호출 없음(배포 주소에서 확인), 메뉴는 "비회원으로 쓰는 중"·"로그인 / 회원가입"
 - Gemini(nanobanana MCP)는 `GEMINI_API_KEY`가 없어 아직 연결 안 됨 → 사용자가 AI Studio에서 키 복사 후 `scripts/set-gemini-key.ps1` 실행, 앱 재시작
 - 사용자가 남긴 다음 순서: M8 정리(README 사용 방법·캡처·짧은 시연 영상 `docs/media/`), 회고록 `retrospective.md`는 **사용자가 직접**(쓸 차례에 알려 주기)
+
+---
+
+## M5. 사진 글자 읽기(OCR) (2026-12-18)
+
+**바뀐 파일**
+- `shared/ocr-extract.js`(+`back/tests/ocr-extract.test.js` 6개): 읽은 글자 → 판매가·용량·개수 후보. OCR 오인식 보정("원"→8/2, 쉼표→점, kg→69/&9, O→0), 배송비·쿠폰·적립·단위가격·구매수 줄 제외, 판매가는 "큰 금액의 30% 이상 중 가장 작은 값"을 먼저(정가 취소선보다 판매가가 작음)
+- `front/js/ocr.js`: Tesseract.js(kor+eng) 워커 1개 재사용, A/B 차례 대기열, 30초 제한, 작은 사진은 폭 1600px로 키워 읽기
+- `front/js/photo.js`: 사진이 들어오면 읽기 → `compare-ui`의 `onRead`로 판매가·용량·단위·판매 개수 채움, 다른 가격 후보 버튼, 사진 삭제·교체·A⇄B 시 늦게 온 결과 버림
+- `back/app.js`: `/vendor/tesseract`·`/vendor/tesseract-core`(back/node_modules), `back/lib/security.js`: CSP `'wasm-unsafe-eval'`·connect-src `https://cdn.jsdelivr.net`(학습 데이터)
+- `back/package.json`: tesseract.js 5.1.1
+
+**확인 결과**
+- `npm test` 54개 통과
+- 배포 주소에서 사용자 쇼핑몰 스크린샷(고양이 모래) → **113,600원 · 8.3kg · 4개** 자동 입력(첫 실행 뒤 약 2초), 요청은 `/vendor/tesseract`뿐(사진 전송 없음)
+
+**남은 문제 / 다음에 할 일**
+- 마트 가격표 사진·다른 쇼핑몰 스크린샷으로는 아직 시험 안 함(완료 조건 일부), 휴대폰 카메라로 직접 찍기 미확인
+- 텍스트 붙여넣기 칸은 만들지 않음(사진 대신 글자를 붙여 넣는 기능)
+- OCR 첫 실행은 학습 데이터(kor+eng, 수 MB) 내려받느라 더 오래 걸림(이후 브라우저 캐시)
