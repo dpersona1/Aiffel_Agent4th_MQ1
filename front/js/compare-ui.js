@@ -4,6 +4,7 @@ import {
 } from '/shared/compare.js';
 import { loadPrefs, savePrefs } from './prefs.js';
 import { initPhotos, clearPhotos, swapPhotos } from './photo.js';
+import { showToast } from './toast.js';
 
 const $ = (id) => document.getElementById(id);
 const SIDES = ['A', 'B'];
@@ -12,7 +13,7 @@ const SELECT_FIELDS = ['unit', 'couponUnit'];
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 let lastResult = null;
-let toastTimer = null;
+let onCompared = null; // "비교하기"로 결과가 나왔을 때(자동 저장) — app.js가 넘겨 준다
 
 // ── 카드 만들기: 틀(template)의 @ 자리를 A/B로 바꿔 붙인다 (정적 마크업이라 안전) ──
 function buildCards() {
@@ -22,11 +23,6 @@ function buildCards() {
     tpl.innerHTML = source.replaceAll('@', side);
     $('cards').append(tpl.content);
   }
-  // B 카드 사진 자리: 📷 대신 B 우유팩을 확인하는 고양이(같은 그림을 CSS로 잘라 보여 줌)
-  const cat = document.createElement('span');
-  cat.className = 'placeholder-cat';
-  cat.setAttribute('aria-hidden', 'true');
-  document.querySelector('#photoPlaceholderB .camera-icon').replaceWith(cat);
   $('priceB').placeholder = '19,000';
   $('qtyB').placeholder = '5';
 }
@@ -197,7 +193,8 @@ function renderResult(r, names) {
   $('result').scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'nearest' });
 }
 
-function calculate() {
+/** 계산해서 결과를 보여 준다. save가 true면(= 사용자가 "비교하기"를 누름) 기록 저장을 맡긴다. */
+function calculate({ save = false } = {}) {
   clearErrors();
   hideResult();
   const a = readSide('A');
@@ -212,7 +209,21 @@ function calculate() {
   lastResult = { r, names: { A: a.name, B: b.name } };
   if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); // 휴대폰 자판 닫기
   renderResult(r, lastResult.names);
+  if (save && onCompared) onCompared({ a, b, includePoints: r.includePoints });
   return true;
+}
+
+/** 기록 하나를 비교 화면에 채우고 결과를 다시 보여 준다(다시 저장하지 않음). 사진은 저장하지 않으므로 비운다. */
+export function loadComparison(entry) {
+  clearPhotos();
+  writeSide('A', entry.a || {});
+  writeSide('B', entry.b || {});
+  $('includePoints').checked = Boolean(entry.includePoints);
+  for (const side of SIDES) {
+    $(`options${side}`).open = false;
+    updateSummary(side);
+  }
+  calculate();
 }
 
 // ── 결과 복사 ──
@@ -227,13 +238,7 @@ export function shareText(r, names) {
     + `${r.label}당 ${formatWon(win.unitPrice)} vs ${formatWon(lose.unitPrice)} — 가성비냥`;
 }
 
-function toast(text) {
-  const box = $('toast');
-  box.textContent = text;
-  box.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { box.hidden = true; }, 2200);
-}
+const toast = (text) => showToast(text);
 
 async function copyResult() {
   if (!lastResult) return;
@@ -310,7 +315,8 @@ function reset() {
 }
 
 // ── 시작 ──
-export function initCompare() {
+export function initCompare(options = {}) {
+  onCompared = options.onCompared || null;
   buildCards();
   initPhotos();
   applySavedChoices();
@@ -358,7 +364,7 @@ export function initCompare() {
 
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    calculate();
+    calculate({ save: true });
   });
 
   $('swapButton').addEventListener('click', swap);

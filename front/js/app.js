@@ -1,8 +1,10 @@
-// 화면 전환(로그인 ↔ 비교), 테마, 상단 메뉴
+// 화면 전환(로그인 ↔ 비교 ↔ 내 기록), 테마, 상단 메뉴, 비교 자동 저장
 import * as api from './api.js';
 import { initAuth } from './auth.js';
-import { initCompare } from './compare-ui.js';
+import { initCompare, loadComparison } from './compare-ui.js';
+import { initHistory, refreshHistory, resetHistory } from './history-ui.js';
 import { loadPrefs, savePrefs } from './prefs.js';
+import { showToast } from './toast.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -44,26 +46,86 @@ document.addEventListener('keydown', (event) => {
 });
 
 // ── 화면 전환 ──
+// 로그인한 뒤에는 주소의 #history 여부로 비교/기록 화면을 고른다 → 휴대폰 "뒤로 가기"로 비교 화면에 돌아온다.
+if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+let currentUser = null;
+let lastSave = Promise.resolve();
+
+function showView(name) {
+  const views = { auth: $('authView'), compare: $('compareView'), history: $('historyView') };
+  const changed = views[name].hidden;
+  for (const [key, el] of Object.entries(views)) el.hidden = key !== name;
+  $('menuWrap').hidden = name === 'auth';
+  if (changed) window.scrollTo(0, 0);
+  return changed;
+}
+
+function render() {
+  if (!currentUser) return showView('auth');
+  if (location.hash === '#history') {
+    if (showView('history')) {
+      refreshHistory(lastSave);
+      $('historyTitle').focus({ preventScroll: true });
+    }
+  } else {
+    showView('compare');
+  }
+}
+
 function showCompare(user) {
-  $('authView').hidden = true;
-  $('compareView').hidden = false;
-  $('menuWrap').hidden = false;
+  currentUser = user;
   $('menuUser').textContent = `${user.nickname} 님`;
-  window.scrollTo(0, 0);
+  render();
 }
 function showAuth() {
+  currentUser = null;
   setMenu(false);
-  $('compareView').hidden = true;
-  $('menuWrap').hidden = true;
-  $('authView').hidden = false;
   $('menuUser').textContent = '';
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  showView('auth');
+}
+
+function openHistory() {
+  setMenu(false);
+  if (location.hash !== '#history') history.pushState({ view: 'history' }, '', '#history');
+  render();
+}
+/** 기록 화면 → 비교 화면. 메뉴로 들어왔으면 브라우저 뒤로 가기와 같게. */
+function closeHistory() {
+  if (history.state?.view === 'history') history.back();
+  else {
+    history.replaceState(null, '', location.pathname + location.search);
+    render();
+  }
+}
+window.addEventListener('popstate', render);
+
+// "비교하기" = 결과 + 자동 저장(따로 저장 버튼 없음). 저장은 뒤에서, 실패할 때만 알린다.
+function autoSave(input) {
+  lastSave = api.saveHistory(input).catch((error) => {
+    showToast(error instanceof api.ApiError && error.status === 401
+      ? '로그인이 풀려 기록을 저장하지 못했어요. 다시 로그인해 주세요.'
+      : '기록을 저장하지 못했어요.');
+  });
 }
 
 const auth = initAuth({ onLoggedIn: showCompare });
-initCompare();
+initCompare({ onCompared: autoSave });
+initHistory({
+  onPick(entry) {
+    showView('compare');
+    loadComparison(entry); // 값 채우고 결과까지 보여 줌(다시 저장하지 않음)
+    if (history.state?.view === 'history') history.back();
+    else history.replaceState(null, '', location.pathname + location.search);
+  },
+});
+
+$('openHistory').addEventListener('click', openHistory);
+$('historyBack').addEventListener('click', closeHistory);
 
 $('logout').addEventListener('click', async () => {
   try {
+    await resetHistory();
     await api.logout();
   } catch {
     /* 연결 실패여도 화면은 로그인으로 돌린다(서버 쿠키는 다음 접속 때 다시 확인) */

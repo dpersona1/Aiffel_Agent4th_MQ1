@@ -11,7 +11,7 @@ export class ApiError extends Error {
 
 const NETWORK_ERROR = '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.';
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, keepalive = false } = {}) {
   let response;
   try {
     response = await fetch(path, {
@@ -19,6 +19,7 @@ async function request(path, { method = 'GET', body } = {}) {
       credentials: 'same-origin',
       headers: body === undefined ? { Accept: 'application/json' } : { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      keepalive,
     });
   } catch {
     throw new ApiError(NETWORK_ERROR, 0);
@@ -60,4 +61,24 @@ export async function logout() {
 export async function me() {
   const data = await request('/api/auth/me');
   return { nickname: data.nickname, hasEmail: Boolean(data.hasEmail) };
+}
+
+// ── 비교 기록 ──
+// 기록 한 건: {id, createdAt, a, b, includePoints, winner:'A'|'B'|'tie', savingPct}
+
+/** 내 기록 최신순. before에 마지막 id를 주면 그다음 쪽. @returns {Promise<{items:object[], more:boolean}>} */
+export async function listHistory(before) {
+  const query = before ? `?before=${encodeURIComponent(before)}` : '';
+  const data = await request(`/api/history${query}`);
+  return { items: Array.isArray(data.items) ? data.items : [], more: Boolean(data.more) };
+}
+
+/** 비교 입력을 저장. 결과(winner 등)는 서버가 다시 계산한다. */
+export async function saveHistory({ a, b, includePoints }) {
+  return request('/api/history', { method: 'POST', body: { a, b, includePoints: Boolean(includePoints) } });
+}
+
+/** 기록 삭제. keepalive는 페이지를 닫는 순간에도 요청을 끝까지 보내게 한다. */
+export async function deleteHistory(id, { keepalive = false } = {}) {
+  return request(`/api/history/${encodeURIComponent(id)}`, { method: 'DELETE', body: {}, keepalive });
 }

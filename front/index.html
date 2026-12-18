@@ -18,6 +18,7 @@
         <button type="button" class="icon-button" id="menuButton" aria-label="메뉴" aria-expanded="false" aria-controls="menuList">☰</button>
         <div class="menu-list" id="menuList" hidden>
           <p class="menu-user" id="menuUser"></p>
+          <button type="button" id="openHistory">내 비교 기록</button>
           <button type="button" id="logout">로그아웃</button>
         </div>
       </div>
@@ -100,6 +101,18 @@
         <button type="button" class="secondary" id="copyResult">결과 복사</button>
       </div>
     </section>
+  </section>
+
+  <!-- 내 비교 기록 (메뉴 ☰ → 내 비교 기록) -->
+  <section id="historyView" hidden>
+    <div class="history-head">
+      <button type="button" class="text-button" id="historyBack">← 비교로</button>
+      <h1 id="historyTitle" tabindex="-1">내 비교 기록</h1>
+    </div>
+    <p class="history-hint" id="historyHint" hidden>탭하면 그 비교를 다시 불러와요.</p>
+    <ul class="history-list" id="historyList"></ul>
+    <p class="history-status" id="historyStatus" role="status" hidden></p>
+    <button type="button" class="secondary history-more" id="historyMore" hidden>더 보기</button>
   </section>
 </main>
 <footer class="maker">제작 : 냥이시대</footer>
