@@ -34,6 +34,11 @@
         <img src="/img/cat-comparison.jpg" width="900" height="600" alt="같은 상품 A와 B 중 어느 쪽을 고를지 궁금해하는 고양이">
       </div>
       <div class="auth-panel">
+        <div class="guest-box">
+          <button type="button" class="guest-button" id="guestButton">🐾 로그인 없이 바로 쓰기</button>
+          <p class="field-note">가입 없이 바로 비교해요. 기록은 남지 않아요.</p>
+          <p class="guest-or"><span>기록을 남기려면 로그인</span></p>
+        </div>
         <div class="auth-tabs" role="group" aria-label="로그인 또는 회원가입">
           <button type="button" id="loginTab" aria-pressed="true">로그인</button>
           <button type="button" id="signupTab" aria-pressed="false">회원가입</button>
@@ -59,10 +64,6 @@
           <button class="primary" type="submit" id="authSubmit">로그인</button>
           <button type="button" class="text-button forgot" id="forgotButton">비밀번호를 잊었어요</button>
         </form>
-        <div class="guest-box">
-          <button type="button" class="guest-button" id="guestButton">로그인 없이 바로 쓰기</button>
-          <p class="field-note">비교 기록은 남지 않아요.</p>
-        </div>
       </div>
     </div>
   </section>

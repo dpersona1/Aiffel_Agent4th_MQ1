@@ -360,11 +360,14 @@ button { cursor: pointer; }
 
 #authForm .forgot { display: block; margin: 10px auto 0; }
 
-/* 비회원으로 쓰기 */
-.guest-box { margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--border); text-align: center; }
+/* 비회원으로 쓰기: 로그인 칸 맨 위, 크게 */
+.guest-box { margin-bottom: 18px; text-align: center; }
 .guest-button {
-  width: 100%; min-height: 46px; border: 1px solid var(--border); border-radius: 11px;
-  background: transparent; color: var(--ink); font-size: 15px; font-weight: 700; cursor: pointer;
+  display: block; width: 100%; min-height: 60px; border: 0; border-radius: 14px;
+  background: var(--accent-soft); color: var(--accent); font-size: 18px; font-weight: 850; cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
-.guest-button:hover { border-color: var(--accent); }
-.guest-box .field-note { margin-top: 6px; }
+.guest-button:hover { filter: brightness(.98); }
+.guest-box .field-note { margin: 8px 0 0; }
+.guest-or { display: flex; align-items: center; gap: 10px; margin: 16px 0 0; font-size: 12px; font-weight: 750; color: var(--sub); }
+.guest-or::before, .guest-or::after { content: ""; flex: 1; border-top: 1px dashed var(--border); }
