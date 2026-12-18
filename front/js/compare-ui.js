@@ -142,6 +142,15 @@ function qtyText(item) {
   return `${formatNumber(item.totalQty)}${UNITS[item.unit].text}`;
 }
 
+// 결과 문장의 주어: 이름을 넣었으면 "쿠팡우유A가", 아니면 "상품 A가"
+function subjectOf(side, names) {
+  const name = (names?.[side] || '').trim();
+  if (!name) return `상품 ${side}가`;
+  const last = name.charCodeAt(name.length - 1);
+  const hangul = last >= 0xac00 && last <= 0xd7a3;
+  return `${name}${hangul && (last - 0xac00) % 28 !== 0 ? '이' : '가'}`;
+}
+
 function renderResult(r, names) {
   const tie = r.winner === 'tie';
   const title = $('resultTitle');
@@ -150,7 +159,7 @@ function renderResult(r, names) {
   } else {
     const strong = document.createElement('strong');
     strong.textContent = `${formatPercent(r.savingPct)} 더 저렴해요!`;
-    title.replaceChildren(`상품 ${r.winner}가 `, strong);
+    title.replaceChildren(`${subjectOf(r.winner, names)} `, strong);
   }
   $('resultSub').textContent = tie
     ? `${r.label}당 ${formatWon(r.a.unitPrice)}으로 같아요.`
@@ -233,8 +242,7 @@ export function shareText(r, names) {
   }
   const win = r.winner === 'A' ? r.a : r.b;
   const lose = r.winner === 'A' ? r.b : r.a;
-  const name = names[r.winner] ? `(${names[r.winner]})` : '';
-  return `상품 ${r.winner}${name}가 ${formatPercent(r.savingPct)} 더 저렴해요! `
+  return `${subjectOf(r.winner, names)} ${formatPercent(r.savingPct)} 더 저렴해요! `
     + `${r.label}당 ${formatWon(win.unitPrice)} vs ${formatWon(lose.unitPrice)} — 가성비냥`;
 }
 
