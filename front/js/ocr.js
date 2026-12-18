@@ -49,10 +49,13 @@ async function prepare(file) {
   canvas.height = Math.round(bitmap.height * scale);
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingQuality = 'high';
-  if (photo) ctx.filter = 'blur(1.2px)'; // 지원 안 하는 브라우저는 그냥 지나감
+  // 휴대폰 사진: 살짝 흐리게 + 흑백 + 대비(실제 사진으로 시험해 가장 잘 읽힌 조합)
+  const useFilter = photo && 'filter' in ctx;
+  if (useFilter) ctx.filter = 'blur(1.2px) grayscale(1) contrast(1.6)';
   ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   ctx.filter = 'none';
   bitmap.close();
+  if (useFilter) return canvas;
 
   const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
   const px = image.data;
