@@ -63,7 +63,11 @@ const auth = initAuth({ onLoggedIn: showCompare });
 initCompare();
 
 $('logout').addEventListener('click', async () => {
-  await api.logout();
+  try {
+    await api.logout();
+  } catch {
+    /* 연결 실패여도 화면은 로그인으로 돌린다(서버 쿠키는 다음 접속 때 다시 확인) */
+  }
   auth.reset();
   showAuth();
   $('nickname').focus();

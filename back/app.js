@@ -1,0 +1,51 @@
+// 가성비냥 앱 조립: 보안 헤더 → API(/api) → 정적 파일(front/, shared/)
+// 서버 실행은 server.js, 테스트는 이 createApp()을 직접 띄운다.
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { createSupabase } from './lib/supabase.js';
+import { securityHeaders, originAndJsonGuard, authLimiters, errorHandler } from './lib/security.js';
+import { authRouter } from './routes/auth.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
+
+/**
+ * @param {ReturnType<import('./lib/config.js').readConfig>} config
+ * @param {{ rateLimit?: { max?: number, windowMs?: number } }} [options] 테스트에서 요청 제한 값을 바꿀 때
+ */
+export function createApp(config, options = {}) {
+  const app = express();
+  app.disable('x-powered-by');
+  if (config.trustProxy) app.set('trust proxy', config.trustProxy);
+
+  app.use(securityHeaders(config));
+
+  // ── API ──
+  const api = express.Router();
+  api.use(express.json({ limit: '20kb' }));
+  api.use(cookieParser());
+  api.use((req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+  api.use(originAndJsonGuard(config));
+
+  api.get('/health', (req, res) => res.json({ ok: true }));
+
+  const supabase = createSupabase(config);
+  api.use('/auth', authRouter({ supabase, limiters: authLimiters(options.rateLimit) }));
+
+  api.use((req, res) => res.status(404).json({ error: '없는 주소예요.' }));
+  app.use('/api', api);
+
+  // ── 화면 ──
+  const staticOptions = { dotfiles: 'ignore', index: 'index.html', extensions: false };
+  app.use('/shared', express.static(path.join(root, 'shared'), staticOptions));
+  app.use(express.static(path.join(root, 'front'), staticOptions));
+  app.use((req, res) => res.status(404).type('text/plain; charset=utf-8').send('페이지를 찾을 수 없어요.'));
+
+  app.use(errorHandler(config));
+  return app;
+}

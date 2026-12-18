@@ -1,22 +1,16 @@
-// 가성비냥 서버 — M1: 화면(front/)과 공용 계산(shared/) 정적 파일만 제공
-// M2에서 보안 헤더·인증 API를 추가한다(docs/2_TECH_SPEC.md §5, §8).
-import express from 'express';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
+// 가성비냥 서버 실행 파일 — 설정을 읽고 앱을 띄운다(조립은 app.js).
+// 로그에는 요청 본문·토큰·키를 남기지 않는다.
+import { loadEnvFile, readConfig } from './lib/config.js';
+import { createApp } from './app.js';
 
-const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '..');
-const port = Number(process.env.PORT) || 3000;
+loadEnvFile();
+const config = readConfig();
 
-const app = express();
-app.disable('x-powered-by');
+if (config.missing.length > 0) {
+  console.error(`환경변수가 비어 있어요: ${config.missing.join(', ')} — back/.env.example을 참고해 back/.env를 만들어 주세요.`);
+  process.exit(1);
+}
 
-const staticOptions = { dotfiles: 'ignore', index: 'index.html', extensions: false };
-app.use('/shared', express.static(path.join(root, 'shared'), staticOptions));
-app.use(express.static(path.join(root, 'front'), staticOptions));
-
-app.use((req, res) => res.status(404).type('text/plain; charset=utf-8').send('페이지를 찾을 수 없어요.'));
-
-app.listen(port, () => {
-  console.log(`가성비냥 → http://localhost:${port}`);
+createApp(config).listen(config.port, () => {
+  console.log(`가성비냥 → http://localhost:${config.port}`);
 });
