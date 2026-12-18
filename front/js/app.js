@@ -149,8 +149,41 @@ $('logout').addEventListener('click', async () => {
   $('nickname').focus();
 });
 
+// ── 내 기기에 추가(앱처럼 설치) ──
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+let installPrompt = null;
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+$('installApp').hidden = standalone;
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault(); // 브라우저 기본 배너 대신 메뉴에서 설치
+  installPrompt = event;
+});
+window.addEventListener('appinstalled', () => {
+  $('installApp').hidden = true;
+  showToast('설치했어요! 홈 화면의 고양이 아이콘으로 열어 보세요.');
+});
+$('installApp').addEventListener('click', async () => {
+  $('menuList').hidden = true;
+  $('menuButton').setAttribute('aria-expanded', 'false');
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice.catch(() => null);
+    installPrompt = null;
+    return;
+  }
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  showToast(ios
+    ? '사파리 아래쪽 공유 버튼(□↑) → "홈 화면에 추가"를 눌러 주세요.'
+    : '브라우저 메뉴(⋮)에서 "앱 설치" 또는 "홈 화면에 추가"를 눌러 주세요.', { duration: 6000 });
+});
+
+// ── 첫 접속: 무료 서버가 잠들어 있으면 깨우는 동안 안내 ──
+const wakeTimer = setTimeout(() => { $('wakeNotice').hidden = false; }, 2000);
 try {
   showCompare(await api.me());
 } catch {
   showAuth();
+} finally {
+  clearTimeout(wakeTimer);
+  $('wakeNotice').hidden = true;
 }

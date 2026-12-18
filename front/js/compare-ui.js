@@ -154,6 +154,8 @@ function subjectOf(side, names) {
 function renderResult(r, names) {
   const tie = r.winner === 'tie';
   const title = $('resultTitle');
+  // 같으면 고민하는 랙돌, 한쪽이 싸면 기뻐하는 랙돌
+  document.querySelector('.result-cat').src = tie ? '/img/ragdoll-thinking.webp' : '/img/ragdoll-happy.webp';
   if (tie) {
     title.textContent = '두 상품의 단위 가격이 같아요!';
   } else {

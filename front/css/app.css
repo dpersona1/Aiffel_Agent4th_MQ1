@@ -413,3 +413,11 @@ body { font-size: 16px; } .field > label, .field > .label { font-size: 14px; }
   .photo-pick { align-self: end; }
   .photo-hint { align-self: start; text-align: left; margin: 0; padding-left: 6px; }
 }
+
+/* 서버 깨우는 중 안내(첫 접속이 2초 넘게 걸릴 때만) */
+.wake-notice {
+  position: fixed; left: 50%; top: 14px; z-index: 40; transform: translateX(-50%);
+  width: max-content; max-width: calc(100% - 28px); margin: 0; padding: 10px 16px; border-radius: 999px;
+  background: var(--panel); color: var(--accent); border: 2px solid var(--accent-soft); box-shadow: var(--shadow);
+  font-size: 14px; font-weight: 700; text-align: center;
+}

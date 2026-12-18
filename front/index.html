@@ -6,6 +6,11 @@
 <meta name="color-scheme" content="light dark">
 <meta name="description" content="가성비냥 — 두 상품의 가격과 용량을 넣으면 어느 쪽이 얼마나 더 싼지 알려 줘요.">
 <title>가성비냥</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffe3ec">
+<meta name="apple-mobile-web-app-title" content="가성비냥">
 <link rel="stylesheet" href="/vendor/fonts/jua/index.css">
 <link rel="stylesheet" href="/vendor/fonts/gowun-dodum/index.css">
 <link rel="stylesheet" href="/css/app.css">
@@ -21,6 +26,7 @@
         <div class="menu-list" id="menuList" hidden>
           <p class="menu-user" id="menuUser"></p>
           <button type="button" id="openHistory">내 비교 기록</button>
+          <button type="button" id="installApp">📲 내 기기에 추가</button>
           <button type="button" id="logout">로그아웃</button>
         </div>
       </div>
@@ -126,6 +132,7 @@
     <button type="button" class="secondary history-more" id="historyMore" hidden>더 보기</button>
   </section>
 </main>
+<p class="wake-notice" id="wakeNotice" role="status" hidden>🐾 잠든 서버를 깨우는 중이에요… 처음엔 30초쯤 걸릴 수 있어요.</p>
 <footer class="maker">제작 : 냥이시대</footer>
 <div class="toast" id="toast" role="status" hidden></div>
 
