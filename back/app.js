@@ -8,6 +8,7 @@ import { createSupabase } from './lib/supabase.js';
 import { securityHeaders, originAndJsonGuard, authLimiters, errorHandler } from './lib/security.js';
 import { authRouter } from './routes/auth.js';
 import { historyRouter } from './routes/history.js';
+import { ocrRouter } from './routes/ocr.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -22,6 +23,13 @@ export function createApp(config, options = {}) {
   if (config.trustProxy) app.set('trust proxy', config.trustProxy);
 
   app.use(securityHeaders(config));
+
+  // ── 사진 글자 읽기: 사진(base64)이 커서 본문 한도를 따로(1.5MB). 로그인 없이도(비회원) 쓴다 ──
+  app.use('/api/ocr',
+    express.json({ limit: '1500kb' }),
+    (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); },
+    originAndJsonGuard(config),
+    ocrRouter({ geminiKey: config.geminiKey, geminiModel: config.geminiModel, ...(options.ocr || {}) }));
 
   // ── API ──
   const api = express.Router();

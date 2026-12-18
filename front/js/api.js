@@ -69,6 +69,11 @@ export async function me() {
   return { nickname: data.nickname };
 }
 
+/** 사진 → {price, otherPrices, qty, unit, pack, name}. 서버가 Gemini로 읽는다(저장하지 않음). 실패하면 ApiError */
+export async function readPhoto({ image, mime }) {
+  return request('/api/ocr', { method: 'POST', body: { image, mime } });
+}
+
 // ── 비교 기록 ──
 // 기록 한 건: {id, createdAt, a, b, includePoints, winner:'A'|'B'|'tie', savingPct}
 

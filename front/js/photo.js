@@ -1,6 +1,7 @@
 // 상품 사진: 찍기·가져오기·끌어다 놓기·Ctrl+V, 미리보기와 삭제.
 // 사진은 이 브라우저 안에만 있고 서버로 보내지 않는다. 사진이 들어오면 글자를 읽어 가격·용량·개수를 채운다(M5).
 import { readText } from './ocr.js';
+import * as api from './api.js';
 import { extractCandidates } from '/shared/ocr-extract.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,9 +47,46 @@ function setChoices(side, prices) {
   box.hidden = box.childElementCount === 0;
 }
 
+/** 사진을 긴 변 1600px JPEG로 줄여 base64로(보내는 양 줄이기) */
+async function shrink(file) {
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close();
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+  return { image: dataUrl.slice(dataUrl.indexOf(',') + 1), mime: 'image/jpeg' };
+}
+
+function showResult(side, { price, otherPrices = [], qty, unit, pack }) {
+  if (!price && !qty) {
+    message(side, '가격을 찾지 못했어요. 직접 입력해 주세요.', 'error');
+    return;
+  }
+  fillFields(side, { price: price || undefined, qty: qty || undefined, unit: qty ? unit : undefined, pack: pack || undefined });
+  const unitText = { l: 'L', ml: 'mL', ea: '개' }[unit] || unit;
+  const parts = [price && `판매가 ${won(price)}`, qty && `용량 ${qty}${unitText}`, pack > 1 && `${pack}개`].filter(Boolean);
+  message(side, `${parts.join(' · ')} 채웠어요. 맞는지 확인해 주세요.${otherPrices.length ? ' 다른 가격:' : ''}`, 'ok');
+  setChoices(side, otherPrices);
+}
+
 async function readPhoto(side, file) {
   const job = ++jobs[side];
   setChoices(side, []);
+  message(side, '사진 속 가격을 읽는 중…', 'info');
+  // ① 서버(Gemini)로 빠르고 정확하게 → ② 안 되면 이 브라우저 안에서(Tesseract)
+  try {
+    const result = await api.readPhoto(await shrink(file));
+    if (job !== jobs[side]) return;
+    if (result.price || result.qty) {
+      showResult(side, result);
+      return;
+    }
+  } catch {
+    if (job !== jobs[side]) return;
+  }
   message(side, '사진 속 글자를 읽는 중… (처음엔 10초쯤 걸려요)', 'info');
   try {
     let found = extractCandidates(await readText(file));
