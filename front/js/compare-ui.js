@@ -23,8 +23,8 @@ function buildCards() {
     tpl.innerHTML = source.replaceAll('@', side);
     $('cards').append(tpl.content);
   }
-  $('priceB').placeholder = '19,000';
-  $('qtyB').placeholder = '5';
+  $('priceB').placeholder = '예) 19,000';
+  $('qtyB').placeholder = '예) 5';
 }
 
 // ── 값 읽기·쓰기 ──
