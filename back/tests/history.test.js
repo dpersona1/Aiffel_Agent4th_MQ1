@@ -127,6 +127,26 @@ describe('M3 비교 기록 (로컬 Supabase)', { skip }, () => {
     assert.ok(Math.abs(res.data.savingPct - ((716.6666666666 - 500) / 716.6666666666) * 100) < 1e-3);
   });
 
+  test('상품 C(선택): 3개 저장 → winner C, 2등과의 차이, 목록에 c / 없으면 c는 null / 잘못된 c는 400', async () => {
+    const res = await save('A', {
+      a: { price: '12,000', qty: '3', unit: 'kg' },
+      b: { price: '19,000', qty: '5', unit: 'kg' },
+      c: { price: '30,000', qty: '10', unit: 'kg', name: '대용량' },
+      winner: 'A',
+    });
+    assert.equal(res.status, 201);
+    assert.equal(res.data.winner, 'C');
+    assert.equal(res.data.c.name, '대용량');
+    assert.ok(Math.abs(res.data.savingPct - (80 / 380) * 100) < 1e-3);
+    const two = await save('A', { a: { price: '1', qty: '1', unit: 'g' }, b: { price: '2', qty: '1', unit: 'g' } });
+    assert.equal(two.status, 201);
+    assert.equal(two.data.c, null);
+    const bad = await save('A', { a: { price: '1', qty: '1', unit: 'g' }, b: { price: '2', qty: '1', unit: 'g' }, c: 'x' });
+    assert.equal(bad.status, 400);
+    const kind = await save('A', { a: { price: '1', qty: '1', unit: 'g' }, b: { price: '2', qty: '1', unit: 'g' }, c: { price: '1', qty: '1', unit: 'ml' } });
+    assert.equal(kind.status, 400);
+  });
+
   test('잘못된 입력 → 400, 저장 안 됨', async () => {
     const before = (await list('A')).data.items.length;
     const bad = [
