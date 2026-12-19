@@ -461,3 +461,6 @@ body { font-size: 16px; } .field > label, .field > .label { font-size: 14px; }
 .card[hidden] { display: none !important; }
 .badge, .remove-c { white-space: nowrap; }
 @media (min-width: 901px) { .cards.has-c .remove-word { display: none; } .cards.has-c .card-title { gap: 6px; } }
+/* "+ 상품 C 추가"를 더 크게(사용자 요청) */
+.add-c { width: 100%; margin-top: 12px; padding: 13px 18px; font-size: 17px; border-width: 2px; border-color: var(--accent); background: var(--panel); border-radius: 18px; }
+@media (max-width: 560px) { .add-c { padding: 12px 16px; font-size: 16px; } }
