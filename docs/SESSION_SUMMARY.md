@@ -182,3 +182,10 @@
 - README 새로 작성: 배포 주소, 기능, 사용법 캡처 6장(`docs/media/usage-*.jpg`), 기술·폴더·실행 방법, 알려진 한계
 - 시연 영상 `docs/media/demo.mp4`(1분 20초, 1080×1920, 음성: Microsoft 신경망 음성 SunHi via edge-tts, 장면은 배포 주소를 Edge로 캡처)
 - 회고록 빈 틀 `retrospective.md`(작성은 사용자)
+
+## 2026-12-19 업데이트: 홈 화면 버튼·흐린 예시·상품 C (배포 완료)
+- 로그인·메인 화면에 "📲 홈 화면에 바로가기" 버튼(앱으로 열면 숨김).
+- 예시 숫자(placeholder)를 흐리게 + "예)" 붙임. 판매 개수 1은 진하게.
+- **상품 C(선택)**: 큰 "+ 상품 C 추가" 버튼, × 빼기. `compareAll`(shared/compare.js)로 2~3개 비교, 결과 "C가 가장 싸요!" + "상품 A보다 n%, 상품 B보다 m% 더 저렴해요." 기록에 `item_c`(마이그레이션 `20261219000001_item_c.sql`, 클라우드에는 사용자가 SQL 편집기로 같은 SQL 실행 → 마이그레이션 기록표에는 없음).
+- 테스트 63개 통과. 서비스 워커 캐시 gsn-v5.
+- 알아 둘 것: Render CLI·MCP 배포 권한이 막힘(목록도 거절) → 대시보드 Manual Deploy로 배포. 다음 세션에서 `render login` 다시 하기. Supabase MCP는 /mcp 재승인 필요.
