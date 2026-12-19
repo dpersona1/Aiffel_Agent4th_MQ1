@@ -437,3 +437,5 @@ body { font-size: 16px; } .field > label, .field > .label { font-size: 14px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme]) { --placeholder: #6f6577; } }
 :root[data-theme="dark"] { --placeholder: #6f6577; }
 .input-wrap input::placeholder, .auth-panel input::placeholder { font-family: 'Gowun Dodum', "Malgun Gothic", sans-serif; font-weight: 400; }
+/* 판매 개수는 기본 1개라 흐릿하지 않게(실제 값처럼) */
+.input-wrap.stepper input::placeholder { color: var(--ink); font-family: 'Jua', "Malgun Gothic", sans-serif; }
