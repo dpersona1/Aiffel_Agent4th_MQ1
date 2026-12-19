@@ -70,7 +70,7 @@ export async function me() {
 }
 
 // ── 비교 기록 ──
-// 기록 한 건: {id, createdAt, a, b, includePoints, winner:'A'|'B'|'tie', savingPct}
+// 기록 한 건: {id, createdAt, a, b, c(없으면 null), includePoints, winner:'A'|'B'|'C'|'tie', savingPct}
 
 /** 내 기록 최신순. before에 마지막 id를 주면 그다음 쪽. @returns {Promise<{items:object[], more:boolean}>} */
 export async function listHistory(before) {
@@ -80,8 +80,8 @@ export async function listHistory(before) {
 }
 
 /** 비교 입력을 저장. 결과(winner 등)는 서버가 다시 계산한다. */
-export async function saveHistory({ a, b, includePoints }) {
-  return request('/api/history', { method: 'POST', body: { a, b, includePoints: Boolean(includePoints) } });
+export async function saveHistory({ a, b, c = null, includePoints }) {
+  return request('/api/history', { method: 'POST', body: { a, b, c, includePoints: Boolean(includePoints) } });
 }
 
 /** 기록 삭제. keepalive는 페이지를 닫는 순간에도 요청을 끝까지 보내게 한다. */

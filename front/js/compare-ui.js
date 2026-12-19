@@ -1,13 +1,15 @@
 // 비교 화면: 상품 카드, 입력 도우미, 결과 표시, 바꾸기·복사
 import {
-  compareItems, CompareError, UNITS, PROMOS, parseNumber, formatNumber, formatWon, formatPercent,
+  compareAll, CompareError, UNITS, PROMOS, parseNumber, formatNumber, formatWon, formatPercent,
 } from '/shared/compare.js';
 import { loadPrefs, savePrefs } from './prefs.js';
-import { initPhotos, clearPhotos, swapPhotos } from './photo.js';
+import { initPhotos, clearPhotos, swapPhotos, removePhoto } from './photo.js';
 import { showToast } from './toast.js';
 
 const $ = (id) => document.getElementById(id);
-const SIDES = ['A', 'B'];
+const ALL_SIDES = ['A', 'B', 'C'];
+let hasC = false; // "+ 상품 C 추가"로 C 카드를 열었는지
+const activeSides = () => (hasC ? ALL_SIDES : ['A', 'B']);
 const TEXT_FIELDS = ['name', 'price', 'qty', 'pack', 'coupon', 'shipping', 'points'];
 const SELECT_FIELDS = ['unit', 'couponUnit'];
 const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -18,13 +20,46 @@ let onCompared = null; // "비교하기"로 결과가 나왔을 때(자동 저�
 // ── 카드 만들기: 틀(template)의 @ 자리를 A/B로 바꿔 붙인다 (정적 마크업이라 안전) ──
 function buildCards() {
   const source = $('cardTemplate').innerHTML;
-  for (const side of SIDES) {
+  for (const side of ALL_SIDES) {
     const tpl = document.createElement('template');
     tpl.innerHTML = source.replaceAll('@', side);
     $('cards').append(tpl.content);
   }
   $('priceB').placeholder = '예) 19,000';
   $('qtyB').placeholder = '예) 5';
+  $('priceC').placeholder = '예) 30,000';
+  $('qtyC').placeholder = '예) 10';
+  // C 카드: 처음엔 숨김, 제목 옆에 "× 빼기"
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'remove-c';
+  remove.id = 'removeC';
+  const word = document.createElement('span');
+  word.className = 'remove-word';
+  word.textContent = ' 빼기';
+  remove.append('×', word);
+  remove.setAttribute('aria-label', '상품 C 빼기');
+  $('cardC').querySelector('.card-title').append(remove);
+  $('cardC').hidden = true;
+}
+
+/** 상품 C 카드 열기/닫기. 닫으면 C 입력은 비운다. */
+function setC(on, { focus = false } = {}) {
+  hasC = on;
+  $('cardC').hidden = !on;
+  $('cards').classList.toggle('has-c', on);
+  $('addC').hidden = on;
+  if (!on) {
+    writeSide('C', { unit: $('unitA').value });
+    $('optionsC').open = false;
+    updateSummary('C');
+    removePhoto('C');
+  } else if (!$('priceC').value) {
+    $('unitC').value = $('unitA').value; // 보통 같은 단위끼리 비교하니 A 단위로 맞춰 둔다
+  }
+  clearErrors();
+  hideResult();
+  if (focus) (on ? $('priceC') : $('addC')).focus();
 }
 
 // ── 값 읽기·쓰기 ──
@@ -132,7 +167,7 @@ function showError(error) {
 function hideResult() {
   lastResult = null;
   $('result').hidden = true;
-  for (const side of SIDES) {
+  for (const side of ALL_SIDES) {
     $(`card${side}`).classList.remove('winner');
     $(`badge${side}`).textContent = '';
   }
@@ -151,37 +186,70 @@ function subjectOf(side, names) {
   return `${name}${hangul && (last - 0xac00) % 28 !== 0 ? '이' : '가'}`;
 }
 
+// "상품 A" 또는 넣은 이름
+function nameOf(side, names) {
+  return (names?.[side] || '').trim() || `상품 ${side}`;
+}
+// 받침에 따라 이/가, 와/과
+function josa(word, withFinal, without) {
+  const last = word.charCodeAt(word.length - 1);
+  const hangul = last >= 0xac00 && last <= 0xd7a3;
+  return `${word}${hangul && (last - 0xac00) % 28 !== 0 ? withFinal : without}`;
+}
+
 function renderResult(r, names) {
   const tie = r.winner === 'tie';
+  const three = r.sides.length === 3;
   const title = $('resultTitle');
   // 같으면 고민하는 랙돌, 한쪽이 싸면 기뻐하는 랙돌
   document.querySelector('.result-cat').src = tie ? '/img/ragdoll-thinking.webp' : '/img/ragdoll-happy.webp';
-  if (tie) {
-    title.textContent = '두 상품의 단위 가격이 같아요!';
-  } else {
+  const others = r.sides.filter((s) => !r.cheapest.includes(s));
+  const vsText = others.map((s) => `${nameOf(s, names)}보다 ${formatPercent(r.savings[s])}`).join(', ');
+  if (!three) {
+    if (tie) {
+      title.textContent = '두 상품의 단위 가격이 같아요!';
+    } else {
+      const strong = document.createElement('strong');
+      strong.textContent = `${formatPercent(r.savingPct)} 더 저렴해요!`;
+      title.replaceChildren(`${subjectOf(r.winner, names)} `, strong);
+    }
+    $('resultSub').textContent = tie
+      ? `${r.label}당 ${formatWon(r.a.unitPrice)}으로 같아요.`
+      : `${r.label}당 ${formatWon(r.diff)} 더 싸요.`;
+  } else if (!tie) {
+    // "C가 가장 싸요!" + "상품 A보다 25%, 상품 B보다 21.1% 더 저렴해요."
     const strong = document.createElement('strong');
-    strong.textContent = `${formatPercent(r.savingPct)} 더 저렴해요!`;
+    strong.textContent = '가장 싸요!';
     title.replaceChildren(`${subjectOf(r.winner, names)} `, strong);
+    $('resultSub').textContent = `${vsText} 더 저렴해요.`;
+  } else if (others.length) {
+    const [x, y] = r.cheapest;
+    title.textContent = `${josa(nameOf(x, names), '과', '와')} ${subjectOf(y, names)} 똑같이 가장 싸요!`;
+    $('resultSub').textContent = `${vsText} 더 저렴해요.`;
+  } else {
+    title.textContent = '세 상품의 단위 가격이 같아요!';
+    $('resultSub').textContent = `${r.label}당 ${formatWon(r.a.unitPrice)}으로 같아요.`;
   }
-  $('resultSub').textContent = tie
-    ? `${r.label}당 ${formatWon(r.a.unitPrice)}으로 같아요.`
-    : `${r.label}당 ${formatWon(r.diff)} 더 싸요.`;
 
-  const max = Math.max(r.a.unitPrice, r.b.unitPrice) || 1;
-  for (const side of SIDES) {
-    const item = side === 'A' ? r.a : r.b;
-    $(`rate${side}`).classList.toggle('best', r.winner === side);
+  const best = (side) => r.cheapest.includes(side) && !(tie && others.length === 0);
+  const max = Math.max(...r.sides.map((s) => r.items[s].unitPrice)) || 1;
+  $('rateC').hidden = !three;
+  $('result').querySelector('.rates').classList.toggle('three', three);
+  for (const side of r.sides) {
+    const item = r.items[side];
+    $(`rate${side}`).classList.toggle('best', tie ? false : r.winner === side);
     $(`unitPrice${side}`).textContent = formatWon(item.unitPrice);
     $(`unitLabel${side}`).textContent = `/ ${r.label}`;
     $(`bar${side}`).style.width = `${Math.max(2, (item.unitPrice / max) * 100)}%`;
-    $(`card${side}`).classList.toggle('winner', r.winner === side);
-    $(`badge${side}`).textContent = r.winner === side ? '더 저렴' : '';
+    $(`card${side}`).classList.toggle('winner', !tie && r.winner === side);
+    $(`badge${side}`).textContent = !tie && r.winner === side ? (three ? '가장 저렴' : '더 저렴') : '';
+    if (tie && three && best(side)) $(`badge${side}`).textContent = '가장 저렴';
   }
 
-  // 체감가 = 쿠폰·배송비(·적립 반영 시 포인트)까지 계산한, 실제로 느끼는 가격. 그 아래 어떻게 나왔는지 한 줄
+  // 체감가 = 쿠폰·배송비·적립금까지 계산한, 실제로 느끼는 가격. 그 아래 어떻게 나왔는지 한 줄
   const rows = [];
-  for (const side of SIDES) {
-    const item = side === 'A' ? r.a : r.b;
+  for (const side of r.sides) {
+    const item = r.items[side];
     const who = names[side] ? `${side} ${names[side]}` : `상품 ${side}`;
     const parts = [];
     if (item.discount) parts.push(`쿠폰 −${formatWon(item.discount)}`);
@@ -218,28 +286,32 @@ function renderResult(r, names) {
 function calculate({ save = false } = {}) {
   clearErrors();
   hideResult();
-  const a = readSide('A');
-  const b = readSide('B');
+  const inputs = {};
+  for (const side of activeSides()) inputs[side] = readSide(side);
   let r;
   try {
-    r = compareItems(a, b, { includePoints: true } /* 적립금은 쿠폰처럼 항상 뺀다(PRD §11) */);
+    r = compareAll(inputs, { includePoints: true } /* 적립금은 쿠폰처럼 항상 뺀다(PRD §11) */);
   } catch (error) {
     showError(error);
     return false;
   }
-  lastResult = { r, names: { A: a.name, B: b.name } };
+  const names = {};
+  for (const side of r.sides) names[side] = inputs[side].name;
+  lastResult = { r, names };
   if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur(); // 휴대폰 자판 닫기
-  renderResult(r, lastResult.names);
-  if (save && onCompared) onCompared({ a, b, includePoints: r.includePoints });
+  renderResult(r, names);
+  if (save && onCompared) onCompared({ a: inputs.A, b: inputs.B, c: inputs.C ?? null, includePoints: r.includePoints });
   return true;
 }
 
 /** 기록 하나를 비교 화면에 채우고 결과를 다시 보여 준다(다시 저장하지 않음). 사진은 저장하지 않으므로 비운다. */
 export function loadComparison(entry) {
   clearPhotos();
+  setC(Boolean(entry.c));
   writeSide('A', entry.a || {});
   writeSide('B', entry.b || {});
-  for (const side of SIDES) {
+  if (entry.c) writeSide('C', entry.c);
+  for (const side of ALL_SIDES) {
     $(`options${side}`).open = false;
     updateSummary(side);
   }
@@ -248,6 +320,16 @@ export function loadComparison(entry) {
 
 // ── 결과 복사 ──
 export function shareText(r, names) {
+  if (r.sides.length === 3) {
+    const others = r.sides.filter((s) => !r.cheapest.includes(s));
+    const vs = others.map((s) => `${nameOf(s, names)}보다 ${formatPercent(r.savings[s])}`).join(', ');
+    if (r.winner !== 'tie') return `${subjectOf(r.winner, names)} 가장 싸요! (${vs} 저렴) — 가성비냥`;
+    if (others.length) {
+      const [x, y] = r.cheapest;
+      return `${josa(nameOf(x, names), '과', '와')} ${subjectOf(y, names)} 똑같이 가장 싸요! (${vs} 저렴) — 가성비냥`;
+    }
+    return `세 상품의 ${r.label}당 가격이 ${formatWon(r.a.unitPrice)}으로 같아요! — 가성비냥`;
+  }
   if (r.winner === 'tie') {
     return `두 상품의 ${r.label}당 가격이 ${formatWon(r.a.unitPrice)}으로 같아요! — 가성비냥`;
   }
@@ -290,7 +372,7 @@ function swap() {
   $('optionsA').open = $('optionsB').open;
   $('optionsB').open = openA;
   swapPhotos();
-  SIDES.forEach(updateSummary);
+  ['A', 'B'].forEach(updateSummary);
   clearErrors();
   hideResult();
   rememberUnits();
@@ -300,20 +382,21 @@ function swap() {
 
 function applySavedChoices() {
   const prefs = loadPrefs();
-  for (const side of SIDES) {
-    const unit = prefs.units?.[side];
+  for (const side of ALL_SIDES) {
+    const unit = prefs.units?.[side] || prefs.units?.A;
     if (unit && UNITS[unit]) $(`unit${side}`).value = unit;
   }
 }
 
 function rememberUnits() {
-  savePrefs({ units: { A: $('unitA').value, B: $('unitB').value } });
+  savePrefs({ units: { A: $('unitA').value, B: $('unitB').value, C: $('unitC').value } });
 }
 
 function example() {
   writeSide('A', { price: '12,000', qty: '3', unit: 'kg' });
   writeSide('B', { price: '19,000', qty: '5', unit: 'kg' });
-  SIDES.forEach(updateSummary);
+  if (hasC) writeSide('C', { price: '30,000', qty: '10', unit: 'kg' });
+  ALL_SIDES.forEach(updateSummary);
   calculate();
 }
 
@@ -324,7 +407,8 @@ function reset() {
   clearPhotos();
   clearErrors();
   hideResult();
-  for (const side of SIDES) {
+  setC(false);
+  for (const side of ALL_SIDES) {
     $(`options${side}`).open = false;
     updateSummary(side);
   }
@@ -372,7 +456,7 @@ export function initCompare(options = {}) {
       input.closest('.input-wrap')?.classList.remove('invalid');
     }
     const side = input.id?.slice(-1) || input.name?.slice(-1);
-    if (SIDES.includes(side)) updateSummary(side);
+    if (ALL_SIDES.includes(side)) updateSummary(side);
     $('compareError').hidden = true;
     hideResult();
   });
@@ -381,11 +465,11 @@ export function initCompare(options = {}) {
     const el = event.target;
     // 글자 칸은 input 이벤트에서 이미 처리. (비교 후 blur로 생기는 change가 결과를 지우지 않게)
     if (el instanceof HTMLInputElement && el.type === 'text') return;
-    if (el.id === 'unitA' || el.id === 'unitB') {
+    if (/^unit[ABC]$/.test(el.id)) {
       rememberUnits();
       el.closest('.input-wrap')?.classList.remove('invalid');
     }
-    if (el.id === 'couponUnitA' || el.id === 'couponUnitB') updateSummary(el.id.slice(-1));
+    if (/^couponUnit[ABC]$/.test(el.id)) updateSummary(el.id.slice(-1));
     hideResult();
   });
 
@@ -411,5 +495,7 @@ export function initCompare(options = {}) {
   $('exampleButton').addEventListener('click', example);
   $('resetButton').addEventListener('click', reset);
   $('copyResult').addEventListener('click', copyResult);
-  SIDES.forEach(updateSummary);
+  $('addC').addEventListener('click', () => setC(true, { focus: true }));
+  $('removeC').addEventListener('click', () => setC(false, { focus: true }));
+  ALL_SIDES.forEach(updateSummary);
 }

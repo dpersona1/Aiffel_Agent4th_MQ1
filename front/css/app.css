@@ -439,3 +439,25 @@ body { font-size: 16px; } .field > label, .field > .label { font-size: 14px; }
 .input-wrap input::placeholder, .auth-panel input::placeholder { font-family: 'Gowun Dodum', "Malgun Gothic", sans-serif; font-weight: 400; }
 /* 판매 개수는 기본 1개라 흐릿하지 않게(실제 값처럼) */
 .input-wrap.stepper input::placeholder { color: var(--ink); font-family: 'Jua', "Malgun Gothic", sans-serif; }
+
+/* 상품 C(선택): B 아래 작은 "+ 상품 C 추가", 열면 카드 3개 */
+.add-c {
+  display: block; margin: 10px auto 0; padding: 6px 16px; border: 2px dashed var(--border); border-radius: 999px;
+  background: transparent; color: var(--accent); font-family: 'Jua', "Malgun Gothic", sans-serif; font-size: 14px; cursor: pointer;
+}
+.add-c:hover { background: var(--accent-soft); border-color: var(--accent); }
+.add-c[hidden] { display: none; }
+.cards.has-c { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cards.has-c .card { padding: 18px 16px; }
+.remove-c {
+  margin-left: auto; padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--panel); color: var(--muted); font-family: 'Gowun Dodum', "Malgun Gothic", sans-serif; font-size: 12px; cursor: pointer;
+}
+.remove-c:hover { color: var(--accent); border-color: var(--accent); }
+#cardC .badge:not(:empty) + .remove-c { margin-left: 6px; }
+.rates.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .cards.has-c { grid-template-columns: 1fr; } .cards.has-c .card + .card { border-left: 0; border-top: 1px solid var(--border); } }
+@media (max-width: 560px) { .rates.three .rate b { font-size: 19px; } .rates.three .rate { padding: 10px 7px; } }
+.card[hidden] { display: none !important; }
+.badge, .remove-c { white-space: nowrap; }
+@media (min-width: 901px) { .cards.has-c .remove-word { display: none; } .cards.has-c .card-title { gap: 6px; } }

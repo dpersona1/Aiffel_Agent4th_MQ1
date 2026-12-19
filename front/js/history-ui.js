@@ -22,7 +22,8 @@ function itemText(item, side) {
 }
 
 function resultText(entry) {
-  if (entry.winner === 'tie') return '단위 가격이 같아요';
+  if (entry.winner === 'tie') return entry.c ? '가장 싼 상품이 같아요' : '단위 가격이 같아요';
+  if (entry.c) return `${entry.winner}가 가장 저렴`;
   return `${entry.winner}가 ${formatPercent(entry.savingPct)} 더 저렴`;
 }
 
@@ -58,6 +59,7 @@ function buildRow(entry) {
   vs.textContent = ' vs ';
   const nameB = document.createElement('span');
   nameB.textContent = itemText(entry.b, 'B');
+  if (entry.c) nameB.textContent += ` vs ${itemText(entry.c, 'C')}`;
   names.append(nameA, vs, nameB);
 
   const meta = document.createElement('span');

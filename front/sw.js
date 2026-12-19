@@ -1,5 +1,5 @@
 // 가성비냥 서비스 워커: 화면 파일만 저장해 두고(서버가 잠들어 있어도 화면은 바로 뜨게), /api 는 절대 저장하지 않는다.
-const CACHE = 'gsn-v4';
+const CACHE = 'gsn-v5';
 const SHELL = [
   '/', '/css/app.css', '/manifest.webmanifest',
   '/js/app.js', '/js/api.js', '/js/auth.js', '/js/compare-ui.js', '/js/history-ui.js',

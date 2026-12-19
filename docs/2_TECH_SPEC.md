@@ -81,8 +81,9 @@ create table public.comparisons (
   user_id        uuid not null default auth.uid() references auth.users(id) on delete cascade,
   item_a         jsonb not null,   -- {name, price, qty, unit, pack, promo, coupon, couponUnit, shipping, points}
   item_b         jsonb not null,
+  item_c         jsonb,            -- 선택(상품 C). 없으면 null = 2개 비교
   include_points boolean not null default false,
-  winner         text not null check (winner in ('A','B','tie')),
+  winner         text not null check (winner in ('A','B','C','tie')),
   saving_pct     numeric not null,
   created_at     timestamptz not null default now()
 );
@@ -92,7 +93,7 @@ create index on public.comparisons (user_id, created_at desc);
 ### 4-2. 행 수준 보안(RLS)
 - **두 테이블 모두 RLS 켬.**
 - `profiles`: 본인 행 `select`만 허용. 생성·수정은 서버(비밀 키)만.
-- `comparisons`: `select`, `insert`, `delete` 모두 `user_id = auth.uid()`인 행만. `update`는 정책·권한 없음(수정 불가). `authenticated`의 insert 권한은 내용 칸(`item_a, item_b, include_points, winner, saving_pct`)에만 줘서 `user_id`는 늘 DB 기본값 `auth.uid()`가 된다. `item_a/b`는 JSON 객체·2KB 이하, `saving_pct` 0~100 제약.
+- `comparisons`: `select`, `insert`, `delete` 모두 `user_id = auth.uid()`인 행만. `update`는 정책·권한 없음(수정 불가). `authenticated`의 insert 권한은 내용 칸(`item_a, item_b, item_c, include_points, winner, saving_pct`)에만 줘서 `user_id`는 늘 DB 기본값 `auth.uid()`가 된다. `item_a/b`는 JSON 객체·2KB 이하, `saving_pct` 0~100 제약.
 - 서버는 기록 API를 처리할 때 **사용자의 접속 토큰으로** Supabase를 호출한다 → RLS가 그대로 적용된다. 비밀 키(service role)는 인증 관리(§5)에만 쓴다.
 - `anon` 역할에는 아무 권한도 주지 않는다.
 - 배포 전 Supabase 보안 점검 도구(advisor)를 돌려 경고 0개를 확인한다.
@@ -150,7 +151,7 @@ Supabase Auth는 **이메일**로 사용자를 식별한다. 우리는 **닉네�
 | POST | /api/auth/forgot | ✗ | 비밀번호 찾기 메일 |
 | POST | /api/auth/reset | (토큰) | 새 비밀번호 설정 |
 | GET | /api/history | ✓ | 내 기록 목록(최신 50개, `?before=<마지막 id>`로 다음 쪽, `{items, more}`) |
-| POST | /api/history | ✓ | 기록 저장 `{a, b, includePoints}` — 정해진 칸만 받아 글자로 저장, 결과는 서버가 재계산(보낸 winner 등 무시), 100개 초과분 삭제 |
+| POST | /api/history | ✓ | 기록 저장 `{a, b, c?, includePoints}` — 정해진 칸만 받아 글자로 저장, 결과는 서버가 재계산(보낸 winner 등 무시), 100개 초과분 삭제 |
 | DELETE | /api/history/:id | ✓ | 기록 삭제(남의 기록·없는 기록은 404). 화면은 5초 되돌리기 뒤에 보냄 |
 | GET | /api/health | ✗ | 서버 상태(콜드 스타트 확인용) |
 
@@ -158,6 +159,8 @@ Supabase Auth는 **이메일**로 사용자를 식별한다. 우리는 **닉네�
 - 요청 본문 크기 제한 20KB.
 
 ## 7. 계산 규칙 (`shared/compare.js`)
+
+- 상품 C(선택): `compareAll({A, B, C?})` — 단위 가격이 가장 낮은 상품이 winner. 가장 낮은 값이 둘 이상이면 `tie`. `savings[상품] = (그 상품 단위가 − 가장 싼 단위가) / 그 상품 단위가 × 100`. 기록의 `saving_pct`는 2등과의 차이(2개 비교에선 예전과 같음).
 | 항목 | 규칙 |
 |---|---|
 | 단위 | g(×1), kg(×1000) → 무게 / mL(×1), L(×1000) → 부피 / 개 → 개수. 종류가 다르면 오류 |

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  compareItems, evaluateItem, parseNumber, CompareError, formatPercent, formatWon,
+  compareItems, compareAll, evaluateItem, parseNumber, CompareError, formatPercent, formatWon,
 } from '../../shared/compare.js';
 
 const item = (over = {}) => ({ price: 1000, qty: 100, unit: 'g', ...over });
@@ -170,4 +170,52 @@ test('표시 형식', () => {
   assert.equal(formatWon(0), '0원');
   assert.equal(formatPercent(0.05), '0.1% 미만');
   assert.equal(formatPercent(16.666), '16.7%');
+});
+
+// ── 상품 C(선택) ──
+test('C 없으면 compareAll = compareItems (예시 12,000원/3kg vs 19,000원/5kg)', () => {
+  const A = { price: '12,000', qty: '3', unit: 'kg' };
+  const B = { price: '19,000', qty: '5', unit: 'kg' };
+  const r = compareAll({ A, B });
+  const old = compareItems(A, B);
+  assert.deepEqual(r.sides, ['A', 'B']);
+  assert.equal(r.winner, old.winner);
+  close(r.savingPct, old.savingPct);
+  close(r.diff, old.diff);
+  assert.equal(r.c, null);
+});
+
+test('C가 가장 쌈: 400·380·300원/100g → C, A보다 25%, B보다 약 21.05%, 2등(B)과 차이', () => {
+  const r = compareAll({
+    A: { price: '12,000', qty: '3', unit: 'kg' },
+    B: { price: '19,000', qty: '5', unit: 'kg' },
+    C: { price: '30,000', qty: '10', unit: 'kg' },
+  });
+  assert.equal(r.winner, 'C');
+  assert.deepEqual(r.cheapest, ['C']);
+  close(r.savings.A, 25);
+  close(r.savings.B, (80 / 380) * 100);
+  close(r.savingPct, (80 / 380) * 100);
+  close(r.diff, 80);
+  assert.equal(r.savings.C, undefined);
+});
+
+test('가장 싼 값이 둘(A=C) → tie, 나머지(B)와의 차이는 남김', () => {
+  const r = compareAll({ A: item(), B: item({ price: 2000 }), C: item({ qty: 0.1, unit: 'kg' }) });
+  assert.equal(r.winner, 'tie');
+  assert.deepEqual(r.cheapest, ['A', 'C']);
+  close(r.savings.B, 50);
+  assert.equal(r.savingPct, 0);
+});
+
+test('세 상품 모두 같음 → tie, savings 비어 있음', () => {
+  const r = compareAll({ A: item(), B: item(), C: item() });
+  assert.equal(r.winner, 'tie');
+  assert.deepEqual(r.cheapest, ['A', 'B', 'C']);
+  assert.deepEqual(r.savings, {});
+});
+
+test('C 단위 종류가 다르면 C 칸 오류, C 입력 오류도 C로 표시', () => {
+  fails(() => compareAll({ A: item(), B: item(), C: item({ unit: 'ml' }) }), 'unit', 'C');
+  fails(() => compareAll({ A: item(), B: item(), C: item({ price: '' }) }), 'price', 'C');
 });

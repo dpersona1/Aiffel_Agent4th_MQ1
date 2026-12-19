@@ -98,6 +98,7 @@
         </div>
       </div>
       <div class="cards" id="cards"></div>
+      <button type="button" class="add-c" id="addC" aria-controls="cardC">+ 상품 C 추가</button>
       <button class="primary" type="submit" id="compareButton">비교하기</button>
       <p class="form-error" id="compareError" role="alert" hidden></p>
     </form>
@@ -113,6 +114,7 @@
       <div class="rates">
         <div class="rate" id="rateA"><small>상품 A</small><b id="unitPriceA"></b><em id="unitLabelA"></em><div class="track"><div class="bar" id="barA"></div></div></div>
         <div class="rate" id="rateB"><small>상품 B</small><b id="unitPriceB"></b><em id="unitLabelB"></em><div class="track"><div class="bar" id="barB"></div></div></div>
+        <div class="rate" id="rateC" hidden><small>상품 C</small><b id="unitPriceC"></b><em id="unitLabelC"></em><div class="track"><div class="bar" id="barC"></div></div></div>
       </div>
       <dl class="breakdown" id="breakdown"></dl>
       <div class="result-foot">

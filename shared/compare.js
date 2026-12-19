@@ -160,6 +160,49 @@ export function compareItems(inputA, inputB, { includePoints = false } = {}) {
   };
 }
 
+/**
+ * 2개 또는 3개(C는 선택)를 비교한다. inputs = {A, B, C?}
+ * 가장 낮은 단위 가격이 winner, 가장 낮은 값이 둘 이상이면 'tie'.
+ * savings[상품] = 가장 싼 상품이 그 상품보다 몇 % 싼지. savingPct·diff = 2등과의 차이(2개면 compareItems와 같음).
+ * @returns {{winner:'A'|'B'|'C'|'tie', cheapest:string[], sides:string[], savingPct:number, diff:number,
+ *   savings:object, label:string, includePoints:boolean, items:object, a:object, b:object, c:object|null}}
+ */
+export function compareAll(inputs = {}, { includePoints = false } = {}) {
+  const sides = inputs.C ? ['A', 'B', 'C'] : ['A', 'B'];
+  const items = {};
+  for (const side of sides) items[side] = evaluateItem(inputs[side], side, includePoints);
+  for (const side of sides.slice(1)) {
+    if (items[side].kind !== items.A.kind) {
+      throw new CompareError('무게는 무게끼리, 부피는 부피끼리, 개수는 개수끼리 비교해 주세요.', side, 'unit');
+    }
+  }
+  const same = (x, y) => {
+    const max = Math.max(x, y);
+    return max === 0 || Math.abs(x - y) / max <= 1e-12;
+  };
+  const low = Math.min(...sides.map((s) => items[s].unitPrice));
+  const cheapest = sides.filter((s) => same(items[s].unitPrice, low));
+  const others = sides.filter((s) => !cheapest.includes(s));
+  const savings = {};
+  for (const s of others) savings[s] = ((items[s].unitPrice - low) / items[s].unitPrice) * 100;
+  const runnerUp = others.length ? Math.min(...others.map((s) => items[s].unitPrice)) : low;
+  const tie = cheapest.length > 1;
+  return {
+    winner: tie ? 'tie' : cheapest[0],
+    cheapest,
+    sides,
+    savingPct: tie || !others.length ? 0 : ((runnerUp - low) / runnerUp) * 100,
+    diff: tie ? 0 : runnerUp - low,
+    savings,
+    label: items.A.label,
+    includePoints: Boolean(includePoints),
+    items,
+    a: items.A,
+    b: items.B,
+    c: items.C ?? null,
+  };
+}
+
 // ── 화면·복사 글에 쓰는 숫자 모양 ──
 export function formatNumber(n) {
   return n.toLocaleString('ko-KR', { maximumFractionDigits: 2 });

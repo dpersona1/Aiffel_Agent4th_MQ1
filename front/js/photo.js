@@ -6,10 +6,10 @@ import { extractCandidates } from '/shared/ocr-extract.js';
 const $ = (id) => document.getElementById(id);
 const won = (v) => `${v.toLocaleString('ko-KR')}원`;
 let fillFields = () => {}; // compare-ui가 넘겨준다: (side, {price?, qty?, unit?, pack?}) => void
-const jobs = { A: 0, B: 0 }; // 사진을 지우거나 바꾸면 번호가 올라가 늦게 온 결과를 버린다
+const jobs = { A: 0, B: 0, C: 0 }; // 사진을 지우거나 바꾸면 번호가 올라가 늦게 온 결과를 버린다
 const MAX_BYTES = 10 * 1024 * 1024;
-const SIDES = ['A', 'B'];
-const photos = { A: null, B: null }; // { file, url }
+const SIDES = ['A', 'B', 'C'];
+const photos = { A: null, B: null, C: null }; // { file, url }
 
 function show(side) {
   const photo = photos[side];
@@ -109,7 +109,7 @@ export function clearPhotos() {
 
 export function swapPhotos() {
   [photos.A, photos.B] = [photos.B, photos.A];
-  SIDES.forEach((side) => { jobs[side] += 1; message(side, ''); setChoices(side, []); show(side); });
+  ['A', 'B'].forEach((side) => { jobs[side] += 1; message(side, ''); setChoices(side, []); show(side); });
 }
 
 export function initPhotos({ onRead } = {}) {

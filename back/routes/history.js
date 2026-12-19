@@ -2,13 +2,13 @@
 // 모든 DB 호출은 사용자의 접속 토큰(supabase.user)으로 한다 → RLS가 "본인 기록만"을 한 번 더 지킨다.
 // 비밀 키(admin)는 여기서 쓰지 않는다.
 import { Router } from 'express';
-import { compareItems, CompareError, UNITS, PROMOS } from '../../shared/compare.js';
+import { compareAll, CompareError, UNITS, PROMOS } from '../../shared/compare.js';
 import { requireAuth } from '../lib/require-auth.js';
 
 export const KEEP_PER_USER = 100; // 사용자당 보관 개수(H-6)
 export const PAGE_SIZE = 50;
 
-const COLUMNS = 'id, item_a, item_b, include_points, winner, saving_pct, created_at';
+const COLUMNS = 'id, item_a, item_b, item_c, include_points, winner, saving_pct, created_at';
 const TEXT_LIMITS = { name: 40, price: 13, qty: 13, pack: 4, coupon: 13, shipping: 13, points: 13 };
 const ID_PATTERN = /^[1-9]\d{0,17}$/;
 const BAD_INPUT = '기록할 값이 올바르지 않아요.';
@@ -45,6 +45,7 @@ function toEntry(row) {
     createdAt: row.created_at,
     a: row.item_a,
     b: row.item_b,
+    c: row.item_c ?? null,
     includePoints: row.include_points,
     winner: row.winner,
     savingPct: Number(row.saving_pct),
@@ -84,11 +85,15 @@ export function historyRouter({ supabase }) {
       const a = cleanItem(req.body?.a);
       const b = cleanItem(req.body?.b);
       if (!a || !b) return res.status(400).json({ error: BAD_INPUT });
+      // 상품 C는 선택: 없거나 null이면 2개 비교
+      const rawC = req.body?.c;
+      const c = rawC === undefined || rawC === null ? null : cleanItem(rawC);
+      if (rawC !== undefined && rawC !== null && !c) return res.status(400).json({ error: BAD_INPUT });
       const includePoints = req.body?.includePoints === true;
 
       let result;
       try {
-        result = compareItems(a, b, { includePoints });
+        result = compareAll(c ? { A: a, B: b, C: c } : { A: a, B: b }, { includePoints });
       } catch (error) {
         if (error instanceof CompareError) return res.status(400).json({ error: error.message });
         throw error;
@@ -98,6 +103,7 @@ export function historyRouter({ supabase }) {
       const inserted = await db.from('comparisons').insert({
         item_a: a,
         item_b: b,
+        item_c: c,
         include_points: includePoints,
         winner: result.winner,
         saving_pct: Number(result.savingPct.toFixed(4)),
